@@ -312,6 +312,8 @@ its questions: *"Remove rest timers. 1 yes 2 no remove the timers totally 3 yes 
   An active toggle shows as a chip on the card (`_gearChipText`).
 - **One prescription line in plain words** (the program's `scheme`, `· deload` when deloading) plus the tag chip,
   in muted ink. Yellow is for Save and numbers you type; blue is help; green is a finished exercise.
+  **Its set count follows the card** (Henrik, 2026-12-03: "When you remove a set the targets dont update in the log
+  card"): "− set" and "+ set" rewrite the leading count (`5×10-12` → `4×10-12`) through `_syncCardRx`.
 - **One row per set, built only by `_setRowInner`** (prefill, "+ set" and custom exercises all call it). Three
   load modes from `_loadMode`: `kg`; `bw` shows "BW" (body weight is still in a hidden kg input, so the saved log
   is exactly what it was); `none` is reps only, for `UNLOADED_EX` (Dead Bug, Plank, Bird Dog, Pallof Press,
