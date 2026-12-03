@@ -5614,6 +5614,30 @@ console.log('\n── Swap keeps completed sets / blank-exercise save guard ─�
       fn.includes('addSetToCard(nc)'));
   }
 
+  // − set / + set update the card's target line (Henrik, 2026-12-03: "When you remove a set the targets dont update in the log card")
+  {
+    check('_rxSetCount "5×10-12" with 4 sets → "4×10-12"', G._rxSetCount('5×10-12', 4) === '4×10-12', `got "${G._rxSetCount('5×10-12', 4)}"`);
+    check('_rxSetCount keeps the deload suffix', G._rxSetCount('3×5 · deload', 2) === '2×5 · deload');
+    check('_rxSetCount handles a plain x', G._rxSetCount('5x10-12', 6) === '6x10-12');
+    check('_rxSetCount leaves a scheme with no count alone', G._rxSetCount('AMRAP', 3) === 'AMRAP');
+    const mkRow = () => ({});
+    const rows = [mkRow(), mkRow(), mkRow(), mkRow(), mkRow()];
+    const setsRow = {
+      get children() { return rows; },
+      get lastElementChild() { return rows[rows.length - 1]; },
+      removeChild(r) { rows.splice(rows.indexOf(r), 1); },
+      appendChild(r) { rows.push(r); },
+      querySelectorAll() { return []; },
+    };
+    const rx = { textContent: '5×10-12' };
+    const card = { dataset: { exIdx: '0' }, querySelector: sel => (sel === '.sets-row' ? setsRow : sel === '[data-rx]' ? rx : null) };
+    const btn = { closest: () => card };
+    G.removeSet(btn);
+    check('− set turns the card\'s target 5×10-12 into 4×10-12', rx.textContent === '4×10-12', `got "${rx.textContent}"`);
+    G.addSet(btn);
+    check('+ set turns it back into 5×10-12', rx.textContent === '5×10-12', `got "${rx.textContent}"`);
+    check('the card render marks the target line for the set buttons', rawScript.includes(`'<div class="exc-rx"><span data-rx="1">'+_escP(_rx)`));
+  }
   // _incompleteExCards / _focusFirstIncompleteEx
   {
     const done  = mkCard(['10', '10'], { tplName: 'Squat' });
