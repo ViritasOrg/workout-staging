@@ -1027,6 +1027,15 @@ His staging Home program had Sissy Squat and Nordic Curl on the legs days and Ar
 - **Muscles and volume:** the name matches the existing rear-delt rules. The ? card and the muscle pictures mark rear delts and upper back, and it counts as shoulder volume (`{shoulders:1}`).
 - **Programs:** no generated program picks it. It is there to choose by hand.
 
+### Cable Skull Crusher (Henrik, 2026-12-11)
+> "Add Cable Skull Crusher to library, cable with 1/2 gear choice"
+
+- **In the catalogue:** Cable Skull Crusher is in the exercise picker right after Skull Crushers (Arms group) and needs a cable machine (`EX_EQUIP`).
+- **Cable exercise:** "cable" in the name makes `isCableEx` true, so the card's ⋯ menu offers ½ gear (and 2× cable). ½ gear is the user's own per-exercise setting (`wk-gear-<name>`, synced as `wo_gear_toggles`), off until picked, never a default written into the code.
+- **Sketch:** a side view, `SK['Cable Skull Crusher']`: lying on the bench, head toward a low pulley, arms vertical, lowered toward the forehead by bending only at the elbows.
+- **Muscles and volume:** triceps on the ? card and the muscle pictures; counts as arm volume.
+- **Programs:** no generated program picks it. It is there to choose by hand.
+
 ### Bayesian Curl (Henrik, 2026-11-22)
 > "Add Baisian curls in a 1/2 gear cable machine"
 

@@ -6169,8 +6169,9 @@ console.log('\n── Standard machine exercises ──────────�
     // 69 → 117 on 2026-10-12: the 48 home exercises (kettlebell, band and bodyweight).
     // 117 → 118 on 2026-11-16: Rear Delt Pullback (Henrik: "Add it with a stickman sketch as well as muscle dude images").
     // 118 → 119 on 2026-11-22: Bayesian Curl (Henrik: "Add Baisian curls in a 1/2 gear cable machine").
-    check('the catalogue holds every exercise it is meant to (119)',
-      opts.length === 119, String(opts.length));
+    // 119 → 120 on 2026-12-11: Cable Skull Crusher (Henrik: "Add Cable Skull Crusher to library, cable with 1/2 gear choice").
+    check('the catalogue holds every exercise it is meant to (120)',
+      opts.length === 120, String(opts.length));
     check('no exercise is listed twice in the picker',
       new Set(opts).size === opts.length,
       opts.filter((n, i) => opts.indexOf(n) !== i).join(', '));
@@ -8595,6 +8596,27 @@ check('…regular, wide, diamond and archer push-ups keep 64%',
   check('…and the ? card names them and draws them on the body', /Trains: [^<]*Rear/i.test(mh.line) && /data-ex-body="1"/.test(mh.body) && mh.body.length > 200);
   check('it counts as shoulder volume', G.getExGroup(n) === 'shoulders' && JSON.stringify(G.getExSplits(n)) === JSON.stringify({ shoulders: 1 }));
   check('it needs a barbell (an EZ bar) at home or in the gym', G._canDoAtHome(n, ['barbell']) && !G._canDoAtHome(n, ['dumbbells']));
+}
+
+// ── Cable Skull Crusher ──────────────────────────────────────────────────────
+// Henrik, 2026-12-11: "Add Cable Skull Crusher to library, cable with 1/2 gear choice".
+{
+  console.log('\n── Cable Skull Crusher ───────');
+  const n = 'Cable Skull Crusher';
+  check('it is in the exercise picker, right after Skull Crushers', G._exCatalogue().indexOf(n) === G._exCatalogue().indexOf('Skull Crushers') + 1);
+  check('…and in the swap list under Arms', html.includes("'Skull Crushers','Cable Skull Crusher','Close Grip Press'"));
+  check('it is a cable exercise, so the card offers ½ gear', G.isCableEx(n) && /½ gear/.test(G._gearBtnsHtml(n, 1, 1, 1)));
+  check('…½ gear shows as switched on once it is set', G._gearBtnsHtml(n, 0.5, 1, 1).includes('data-gear="0.5"') && G._gearBtnsHtml(n, 0.5, 1, 1).includes(G._gearBtnStyle(true)));
+  check('…and ½ gear is off until the user picks it', !G._gearBtnsHtml(n, 1, 1, 1).includes('data-gear="0.5"'));
+  check('it counts as arm volume', G.getExGroup(n) === 'arms' && G.getExSplits(n).arms === 1);
+  check('the muscle pictures mark the triceps', JSON.stringify(G.exMuscles(n)) === JSON.stringify(['triceps']), JSON.stringify(G.exMuscles(n)));
+  check('it needs a cable machine', G._canDoAtHome(n, ['cable']) && !G._canDoAtHome(n, ['dumbbells', 'bench']));
+  const sk = G.SK[n] && G.SK[n]();
+  check('it has a stick-figure sketch: side view, a cue, start and end poses with the cable', !!sk && sk.views.join() === 'side' && /low cable/.test(sk.cue) && sk.start.eq.some(e => e.t === 'line' && e.a === sk.start.J.wR) && sk.end.eq.some(e => e.t === 'line' && e.a === sk.end.J.wR));
+  const cab = p => p.eq.find(e => e.t === 'line' && e.a === p.J.wR);
+  const head = sk && (sk.start.J.sh[0] < sk.start.J.hip[0] ? -1 : 1);
+  check('…the cable runs low, beyond the head end of the bench', !!sk && cab(sk.start).b[1] < 10 && (cab(sk.start).b[0] - sk.start.J.sh[0]) * head > 20, sk ? 'pulley ' + cab(sk.start).b.slice(0, 2).map(Math.round) + ' shoulder ' + sk.start.J.sh.slice(0, 2).map(Math.round) + ' hip ' + sk.start.J.hip.slice(0, 2).map(Math.round) : '');
+  check('…the arms start vertical and the hands come down toward the head while the elbows stay put', !!sk && sk.end.J.wR[1] < sk.start.J.wR[1] - 8 && Math.abs(sk.end.J.eR[0] - sk.start.J.eR[0]) < 3 && (sk.end.J.wR[0] - sk.start.J.wR[0]) * head > 0, sk ? sk.start.J.wR.slice(0, 2).map(Math.round) + ' → ' + sk.end.J.wR.slice(0, 2).map(Math.round) : '');
 }
 
 // ── Bayesian Curl ────────────────────────────────────────────────────────────
