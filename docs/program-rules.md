@@ -799,6 +799,15 @@ Henrik: *"use [the Claude key] to allow AI guided changes to training programs .
 - **A one-off session never changes the program.** It is `wkt-oneoff` (phone + `/user-settings`), holds for its own date,
   and after that only while an unsaved draft started on it is open (`d.oneOff`). `_planDay` serves it to Today, the Log
   prefill and `saveLog`; its save does not overwrite `template_weights_day<N>` of the day it replaced, and clears it.
+- **An AI session has its own name** (Henrik, 2026-12-11: *"Replacing one days training with an AI override still keeps
+  the name, now I have a LegsA in history with triceps and chest exercises. AI programs should be named AI Custom <insert
+  generated cool name>"*). A `today` or `extra` one-off is named `AI Custom <title>` (`_aiSessionName`); `/program-ai` asks
+  the model for a short, fun 2–4 word `title` for these. `saveLog` stores that name on the log (`name`), and History shows a
+  log's own `name` before its program day's (`_logLabel`). A plan session stores no name and keeps showing its day's name.
+- **History edits can rename a session** (same message: *"Edit history should enable free text changing name of session"*).
+  Editing a History session shows a **Session name** box above the day and date (`#log-session-name`, hidden otherwise),
+  filled with the session's name. Save stores what is typed (up to 80 characters); typing the day's own name back or
+  clearing the box leaves the session with no name of its own (`_sessionNameForSave`).
 - **An extra session the same day** (Henrik, 2026-11-03: *"i did pull b earlier today but want a new pull session now
   (same day) gimme a suggestion of exercises"*) is op `extra`: a one-off with `extra:true` filed under `_extraDay()`, the
   day trained last, so saving it leaves `_nextTrainingDay` where it was. The request carries `done_today` (today's logs).
