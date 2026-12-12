@@ -808,6 +808,7 @@ Henrik: *"use [the Claude key] to allow AI guided changes to training programs .
   Editing a History session shows a **Session name** box above the day and date (`#log-session-name`, hidden otherwise),
   filled with the session's name. Save stores what is typed (up to 80 characters); typing the day's own name back or
   clearing the box leaves the session with no name of its own (`_sessionNameForSave`).
+- **Saving a History edit returns to the History list** (Henrik, 2026-12-12: *"After I hit Save I am taken to Log training tab, I want to just see the list of sessions in history instead"*): `saveLog` opens the page `_pageAfterSave(editId)` names, History for an edit and nothing for a new session, which stays on Log.
 - **An extra session the same day** (Henrik, 2026-11-03: *"i did pull b earlier today but want a new pull session now
   (same day) gimme a suggestion of exercises"*) is op `extra`: a one-off with `extra:true` filed under `_extraDay()`, the
   day trained last, so saving it leaves `_nextTrainingDay` where it was. The request carries `done_today` (today's logs).
