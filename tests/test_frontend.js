@@ -8632,6 +8632,16 @@ check('…regular, wide, diamond and archer push-ups keep 64%',
   G.logs = _keepLogs; delete _idStore['history-list']; delete _idStore['log-session-name'];
 }
 
+// ── Saving a History edit returns to History ─────────────────────────────────
+// Henrik, 2026-12-12: "After I hit Save I am taken to Log training tab, I want to just see the list of sessions in history instead".
+{
+  console.log('\n── Save from History edit ───────');
+  check('saving an edited History session goes to the History list', G._pageAfterSave(1765400000000) === 'history');
+  check('saving a new session stays on Log', G._pageAfterSave(null) === null);
+  check('saveLog opens the page _pageAfterSave names, after the saved alert', /alert\('Workout saved! 💪'\+volMsg\);var _after=_pageAfterSave\(editId\);if\(_after\)showPage\(_after\);/.test(String(G.saveLog)));
+  check('History is a page under Profile, so showPage lands there', /profile:\['profile','progress','history'\]/.test(html));
+}
+
 // ── Cable Skull Crusher ──────────────────────────────────────────────────────
 // Henrik, 2026-12-11: "Add Cable Skull Crusher to library, cable with 1/2 gear choice".
 {
