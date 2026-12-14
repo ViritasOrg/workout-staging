@@ -1101,3 +1101,11 @@ Henrik: "Workout app needs a "I am in a hurry" button in the Log view for the ti
   - A drop-set exercise has exactly three rows, **Top, Drop 1, Drop 2**, each to failure, with the drops prefilled about 25% lighter each on the 2.5 kg (5 lb) step (`_dropKgs`). The card shows "DROP SET · each row to failure". Sliding back gives the exercise its own sets, labels and weight again.
   - The label reads "90% · 1 of 5 exercises as drop sets": a drop-set exercise counts as one set's time, which also drives the estimated time; the share is kept 45–95 while any exercise is turned and is saved as `hurry_pct`.
   - Saved as that exercise's three sets with `drop:true`, so they count in volume; the template weight remembered for next time is the top set's. History's detail shows "Curl — Drop set" with Top, Drop 1, Drop 2. The draft keeps the mode and count (`d.hurryMode`, `d.hurryDrops`).
+
+## A saved program is never replaced by the backend's older list (Henrik, 2026-12-14)
+"I created a new program ysing AI, 3 days legs pull push, now it is gone???" The backend held only the older program: the
+push after Save had not reached it, `pushProgramsToAgent` ignored the failed answer, and the next sync replaced the
+phone's list with the backend's. Now `savePrograms()` stamps `workout_programs_pending` and only an OK answer to that
+save clears it; while it is pending, `syncProgramsFromAgent` keeps this device's list (plus any program another device
+saved after it, `_programsOnSync`) and sends it again. A save made while the sync's GET is on its way counts as pending
+too. Settings sync follows the same rule (`wkt-settings-pending`, `_settingsOnSync`), in Peptide Tracker as well.
