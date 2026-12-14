@@ -10748,8 +10748,11 @@ console.log('\n── Polestar climate ─────────────�
       check('  …Turn on shows a waiting message while the car answers', /Starting climate…/.test(t.els['ps-modal-body'].innerHTML) && /Waiting for the car/.test(t.els['ps-modal-body'].innerHTML));
       // Henrik, 2026-11-11: "Pressing X here doesnt do anything you have to wait for the response from the car! Rather have it close".
       t.C.psClose(); check('  …X closes the card at once while the car answers', !t.open.has('psModal'));
+      // Henrik, 2026-12-14: "when the car is waiting to start heating up, there should be an animation showing it is waiting for the car ... a normal spinner over the yellow car".
+      check('  …while it waits, a spinner turns over the yellow car in the header, after the card is closed too', /ps-car-off/.test(t.els['hdr-car'].innerHTML) && /class="ps-spin"/.test(t.els['hdr-car'].innerHTML));
+      check('  …the spinner spins, centred over the car', /\.ps-spin\{position:absolute;left:50%;top:50%;margin:-13px 0 0 -13px;animation:psSpin 0\.9s linear infinite;\}/.test(html) && /@keyframes psSpin\{to\{transform:rotate\(360deg\);\}\}/.test(html));
       t.release(); await p;
-      check('  …the start still finishes after closing: the header car turns red', /#e53935/.test(t.els['hdr-car'].innerHTML) && !/ps-warn/.test(t.els['hdr-car'].innerHTML));
+      check('  …the start still finishes after closing: the header car turns red and the spinner stops', /#e53935/.test(t.els['hdr-car'].innerHTML) && !/ps-spin/.test(t.els['hdr-car'].innerHTML) && !/ps-warn/.test(t.els['hdr-car'].innerHTML));
       t.C.psOpenStatus();
       check('  …then says climate is on, for 30 minutes', /Climate is on/.test(t.els['ps-modal-body'].innerHTML) && /warming up for 30 minutes/.test(t.els['ps-modal-body'].innerHTML));
       check('  …the start went to the backend', t.calls.some(c => c.url === 'https://agent/polestar/climate' && c.method === 'POST'));

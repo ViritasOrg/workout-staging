@@ -258,6 +258,8 @@
   .ex-card{background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:12px 12px 10px;margin-bottom:10px;}
   .ex-card.ex-done{border-color:#2f6b4a;}
   .ex-card[data-hurry-off]{display:none;}
+  .ps-spin{position:absolute;left:50%;top:50%;margin:-13px 0 0 -13px;animation:psSpin 0.9s linear infinite;}
+  @keyframes psSpin{to{transform:rotate(360deg);}}
   .ex-card[data-hurry-drop] .exc-rx::before{content:'DROP SET · each row to failure';font-size:15px;font-weight:700;color:var(--accent);flex-basis:100%;}
   .hurry-modes{display:flex;gap:6px;margin-bottom:10px;}
   .hurry-mode{flex:1;background:var(--surface);border:1px solid var(--border);color:var(--text);font-size:16px;font-weight:600;border-radius:8px;padding:8px 6px;cursor:pointer;font-family:var(--font-ui);}
@@ -5772,14 +5774,14 @@ function _psAwait(kind,run){var done=false;
     _psStep=kind==='stop'?'stopfailed':'failed';_psMsg=_psWarn.msg;_psRenderCar();_psRenderModal();},PS_ANSWER_MS);
   return run().then(function(res){done=true;return res;});}
 // From the Log's question the outside temperature says heat or cool; from the header car it is not known until the car says.
-async function psYes(){var mode=_psTemp==null?'on':_psTemp<PS_COLD_C?'heat':'cool';_psStep='starting';_psRenderModal();
+async function psYes(){var mode=_psTemp==null?'on':_psTemp<PS_COLD_C?'heat':'cool';_psStep='starting';_psRenderModal();_psRenderCar();
   var res=await _psAwait('start',function(){return _psStart();});if(res.code)return _psAskCode('start',res.msg);_psStep=res.ok?'on':'failed';_psMsg=res.msg;
   _psWarn=res.ok?null:{kind:'start',msg:res.msg};if(res.ok)_psShowCar(mode);else _psRenderCar();_psRenderModal();}
 function psTurnOn(){_psTemp=null;return psYes();}
-async function psTurnOff(){_psStep='stopping';_psRenderModal();var res=await _psAwait('stop',function(){return _psStart('/stop');});
+async function psTurnOff(){_psStep='stopping';_psRenderModal();_psRenderCar();var res=await _psAwait('stop',function(){return _psStart('/stop');});
   if(res.code)return _psAskCode('stop',res.msg);
   if(res.ok){_psWarn=null;_psHideCar();_psStep='off';}else{_psStep='stopfailed';_psMsg=res.msg;_psWarn={kind:'stop',msg:res.msg};_psRenderCar();}_psRenderModal();}
-function _psAskCode(then,msg){_psCodeThen=then;_psCodeErr='';_psStep='code';_psMsg=msg;_psRenderModal();openModal('psModal');
+function _psAskCode(then,msg){_psCodeThen=then;_psCodeErr='';_psStep='code';_psMsg=msg;_psRenderModal();_psRenderCar();openModal('psModal');
   setTimeout(function(){var i=document.getElementById('ps-code');if(i&&i.focus)i.focus();},50);}
 async function psSendCode(){var i=document.getElementById('ps-code');var code=i?String(i.value||'').replace(/\D/g,''):'';
   if(code.length<4){_psCodeErr='Type the digits of the code Polestar sent you.';return _psRenderModal();}
@@ -5815,9 +5817,15 @@ function _psRenderCar(){var el=document.getElementById('hdr-car');if(!el)return;
   var mode=_psCar||(_ps&&_ps.set?'off':'');
   if(!mode){el.hidden=true;el.innerHTML='';return;}
   // The warning triangle sits over the car while the last start or stop got no answer or was refused.
-  el.innerHTML=_psWarn?'<span style="position:relative;display:inline-flex">'+_psCarSvg(mode,48)+_psWarnSvg()+'</span>':_psCarSvg(mode,48);el.hidden=false;
-  if(el.setAttribute)el.setAttribute('aria-label',_psWarn?'Polestar: the car did not answer. Tap for details':'Polestar climate');
+  // A spinner turns over the car while a start or stop waits for the car to answer (Henrik, 2026-12-14: "when the car is
+  // waiting to start heating up, there should be an animation showing it is waiting for the car ... a normal spinner over the yellow car").
+  var busy=_psBusy();
+  el.innerHTML=(_psWarn&&!busy)?'<span style="position:relative;display:inline-flex">'+_psCarSvg(mode,48)+_psWarnSvg()+'</span>':busy?'<span style="position:relative;display:inline-flex">'+_psCarSvg(mode,48)+_psSpinSvg()+'</span>':_psCarSvg(mode,48);el.hidden=false;
+  if(el.setAttribute)el.setAttribute('aria-label',busy?'Polestar: waiting for the car to answer':_psWarn?'Polestar: the car did not answer. Tap for details':'Polestar climate');
   if(typeof _fitHeaderTitle==='function')_fitHeaderTitle();}
+function _psBusy(){return _psStep==='starting'||_psStep==='stopping';}
+function _psSpinSvg(){return '<svg class="ps-spin" width="26" height="26" viewBox="0 0 26 26" aria-hidden="true"><circle cx="13" cy="13" r="12" fill="rgba(0,0,0,0.6)"/>'
+  +'<circle cx="13" cy="13" r="8" fill="none" stroke="rgba(255,255,255,0.3)" stroke-width="3"/><path d="M13 5a8 8 0 0 1 8 8" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round"/></svg>';}
 function _psWarnSvg(){return '<svg class="ps-warn" width="20" viewBox="0 0 24 22" aria-hidden="true" style="position:absolute;top:0;right:-4px">'
   +'<path d="M12 1 23 21H1z" fill="#ffc400" stroke="#000" stroke-width="1.5" stroke-linejoin="round"/><path d="M12 8v6" stroke="#000" stroke-width="2.4" stroke-linecap="round"/><circle cx="12" cy="17.5" r="1.4" fill="#000"/></svg>';}
 function syncPolestarCar(){return _psLoad().then(_psRenderCar);}
