@@ -8668,6 +8668,27 @@ check('…regular, wide, diamond and archer push-ups keep 64%',
   sandbox.openModal = _om; G.logs = _keep; sandbox.addSetToCard = _prevAdd; G.document.getElementById = _gid;
 }
 
+// ── The bottom bar and the iOS keyboard ──────────────────────────────────────
+// Henrik, 2026-12-14 (screenshot of the bar mid-screen): "Sometimes menu bar follows scroll".
+{
+  console.log('\n── Bottom bar and keyboard ───────');
+  const _b = G.document.body, _ae = G.document.activeElement, _st = G.window.scrollTo;
+  const cls = new Set(); let scrolled = 0;
+  G.document.body = { classList: { add: c => cls.add(c), remove: c => cls.delete(c), contains: c => cls.has(c) } };
+  G.window.scrollTo = () => { scrolled++; };
+  const fe = (tag, type) => ({ tagName: tag, type });
+  check('keyboard: a text, number or date field brings it up; a button, checkbox or slider does not', G._kbField(fe('INPUT', 'text')) && G._kbField(fe('INPUT', 'number')) && G._kbField(fe('INPUT')) && G._kbField(fe('TEXTAREA')) && G._kbField(fe('INPUT', 'date')) && !G._kbField(fe('INPUT', 'checkbox')) && !G._kbField(fe('INPUT', 'range')) && !G._kbField(fe('BUTTON')) && !G._kbField(null));
+  G.document.activeElement = fe('INPUT', 'text'); G._kbSync();
+  check('…the bottom bar hides while a field has the keyboard', cls.has('kb-open') && scrolled === 0);
+  G.document.activeElement = fe('BUTTON'); G._kbSync();
+  check('…and comes back when none has, laid out again by a scroll to the same place', !cls.has('kb-open') && scrolled === 1);
+  G._kbSync();
+  check('…with no scroll when the keyboard was not up', scrolled === 1);
+  check('…the stylesheet hides the bar only then', /body\.kb-open \.navbar\{display:none;\}/.test(html));
+  check('…wired to focus moving and the screen resizing', /addEventListener\('focusin',_kbSync\)/.test(html) && /addEventListener\('focusout'/.test(html) && /visualViewport\.addEventListener\('resize'/.test(html));
+  G.document.body = _b; G.document.activeElement = _ae; G.window.scrollTo = _st;
+}
+
 // ── Session names: AI sessions and History edits ─────────────────────────────
 // Henrik, 2026-12-11: "Replacing one days training with an AI override still keeps the name, now I have a LegsA in history
 // with triceps and chest exercises. AI programs should be named AI Custom <insert generated cool name>. Edit history should
