@@ -367,6 +367,7 @@ exercise … in settigns we need to add a Polestar card where a user can add the
   (`#hdr-car`, `_psCarSvg`; Henrik: "In the main app view a red car with a heating/ac symbol should be shown"). The app
   asks `GET /polestar/climate` every 3 minutes and removes it when the car is neither active nor starting, or after
   30 minutes, since Polestar runs climate for 30 minutes (Henrik, 2026-11-04); tapping it reopens the card.
+- **A spinner turns over the header car while the car is answering** (Henrik, 2026-12-14: *"when the car is waiting to start heating up, there should be an animation showing it is waiting for the car like a timeglas spinning or a normal spinner over the yellow car"*): while a start or stop waits (`_psBusy`: `_psStep` starting or stopping) the header car carries `_psSpinSvg` (`.ps-spin`, one turn per 0.9 s), also after the card is closed; it goes when the answer comes or the code step opens.
 - **A grey car sits in the header whenever a Polestar ID is saved** (Henrik, 2026-11-04: "keep a grey car in title if
   credentials are available in the app"; `syncPolestarCar` at start, `_psRenderCar`), and **tapping the car turns climate on
   or off** ("Clicking the car needs a turn on and off button"): grey → the card says Climate is off with **Turn on**; red →
