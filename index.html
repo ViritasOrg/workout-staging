@@ -1481,34 +1481,56 @@ function initPrograms(){
 // sync replaced the phone's list with the backend's older one, so the new program was gone everywhere. The pending
 // stamp lives in localStorage so it survives closing the app; only an OK answer to the newest save clears it.
 var _progSaveSeq=0;
-function savePrograms(){_progSaveSeq++;setData('workout_programs',{programs:_programs,active_index:_activeProgramIndex});setData('workout_programs_pending',_nowStamp());pushProgramsToAgent();}
-async function pushProgramsToAgent(){var stamp=getData('workout_programs_pending',null);try{var r=await fetch(AGENT_URL+'/workout-programs',{method:'POST',headers:authHeaders({'Content-Type':'application/json'}),body:JSON.stringify({programs:_programs,active_index:_activeProgramIndex})});
-  if(r&&r.ok&&getData('workout_programs_pending',null)===stamp)setData('workout_programs_pending',null);return !!(r&&r.ok);}catch(e){return false;}}
-// Pure: the list a sync keeps. Nothing pending here: the backend's list. Pending (this device saved after the backend
-// last heard from it): this device's list, plus any program saved elsewhere after that pending save, so a second
-// device's new program is not lost either. A program is matched by name.
-function _programsOnSync(local,remote,pendingAt){
-  var rp=(remote&&remote.programs)||[];
-  if(!pendingAt)return rp.length?{programs:rp,active_index:Math.min(remote.active_index||0,rp.length-1),keptLocal:false}:null;
-  var lp=(local&&local.programs)||[],names={};lp.forEach(function(p){if(p&&p.name)names[p.name]=1;});
-  var add=rp.filter(function(p){return p&&!names[p.name]&&p.touchedAt&&p.touchedAt>pendingAt;});
-  var out=lp.concat(add);return{programs:out,active_index:Math.min((local&&local.active_index)||0,Math.max(0,out.length-1)),keptLocal:true};
+// Henrik, 2026-12-15: "why can I not see my new program on an other device? I have a new 3-day program on my iphone but
+// when I use Chrome on my macbook, I only see one program???" The backend stores the whole list and a POST replaces it,
+// so a device with an older list (a stale pending save, or a save before its first sync) wrote that list over the
+// other device's new program. Now every program carries touchedAt (stamped when it is new or changed), and every
+// push first reads the backend and merges by name against this device's last good exchange (workout_programs_synced):
+// a program new or changed on either side since then is kept, one missing on a side since then was deleted there.
+function _progSig(p){var c=Object.assign({},p);delete c.touchedAt;return JSON.stringify(c);}
+// Stamps touchedAt on each program that is new, changed, or never stamped, against the last saved list.
+function _stampTouched(programs,prev,now){var was={};((prev&&prev.programs)||[]).forEach(function(p){if(p&&p.name)was[p.name]=_progSig(p);});
+  (programs||[]).forEach(function(p){if(p&&(!p.touchedAt||was[p.name]!==_progSig(p)))p.touchedAt=now;});}
+function savePrograms(){_progSaveSeq++;_stampTouched(_programs,getData('workout_programs',null),_nowStamp());setData('workout_programs',{programs:_programs,active_index:_activeProgramIndex});setData('workout_programs_pending',_nowStamp());pushProgramsToAgent();}
+// Pure: the merged list. syncedAt is when this device and the backend last agreed (null: never, so nothing is dropped).
+// A program on both sides: the newer touchedAt wins. Only here: kept if touched since syncedAt, else it was deleted
+// on another device. Only on the backend: kept if touched since syncedAt, else it was deleted here. An empty backend
+// changes nothing here (null). The active program stays the one this device had active.
+function _programsOnSync(local,remote,syncedAt){
+  var rp=(remote&&remote.programs)||[],lp=(local&&local.programs)||[];
+  if(!rp.length)return null;
+  var t=function(p){return (p&&p.touchedAt)||'';},rBy={},lBy={},out=[];
+  rp.forEach(function(p){if(p&&p.name)rBy[p.name]=p;});lp.forEach(function(p){if(p&&p.name)lBy[p.name]=p;});
+  lp.forEach(function(p){if(!p||!p.name)return;var r=rBy[p.name];if(r)out.push(t(r)>t(p)?r:p);else if(!syncedAt||t(p)>syncedAt)out.push(p);});
+  rp.forEach(function(r){if(!r||!r.name||lBy[r.name])return;if(!syncedAt||t(r)>syncedAt)out.push(r);});
+  var an=lp[(local&&local.active_index)||0];an=an&&an.name;var ai=-1;out.forEach(function(p,i){if(ai<0&&p.name===an)ai=i;});
+  if(ai<0)ai=lp.length?0:Math.min(remote.active_index||0,Math.max(0,out.length-1));
+  return{programs:out,active_index:ai};
 }
-async function syncProgramsFromAgent(){
-  try{
-    const seq=_progSaveSeq;
-    const r=await fetch(AGENT_URL+'/workout-programs',{headers:authHeaders()});
-    if(!r.ok)return;
-    const remote=await r.json();
-    // A save made while this GET was on its way is newer than what came back: treat it as pending.
-    var pend=getData('workout_programs_pending',null)||(seq!==_progSaveSeq?_nowStamp():null);
-    var keep=_programsOnSync({programs:_programs,active_index:_activeProgramIndex},remote,pend);
-    if(keep){_programs=keep.programs;_activeProgramIndex=keep.active_index;}
-    _ensurePrograms();_endDueTempChanges();
-    setData('workout_programs',{programs:_programs,active_index:_activeProgramIndex});
-    pushProgramsToAgent();
-    rebuildDayGrid();rebuildLogDaySelect();buildProgramSettingsCard();(function(){var _ls=document.getElementById('log-day');var _lc=document.getElementById('structured-log');var _hr=_lc&&Array.from(_lc.querySelectorAll('input[data-type="reps"]')).some(function(i){return parseInt(i.value)>0;});if(_ls&&!_hr&&parseInt(_ls.value)!==_selectedProgramDay){_ls.value=_selectedProgramDay;prefillLog(_selectedProgramDay);}})();
-  }catch(e){}
+// Reads the backend, merges, applies the result here and writes it back when the backend's copy differs. A save made
+// while the read was on its way runs its own exchange, so this one stops. Returns true once the backend holds the list.
+async function _progExchange(){
+  var seq=_progSaveSeq,stamp=getData('workout_programs_pending',null),at=_nowStamp();
+  const g=await fetch(AGENT_URL+'/workout-programs',{headers:authHeaders()});
+  if(!g||!g.ok)return false;
+  const remote=await g.json();
+  if(seq!==_progSaveSeq)return false;
+  var keep=_programsOnSync({programs:_programs,active_index:_activeProgramIndex},remote,getData('workout_programs_synced',null));
+  if(keep){_programs=keep.programs;_activeProgramIndex=keep.active_index;}
+  _ensurePrograms();_endDueTempChanges();
+  setData('workout_programs',{programs:_programs,active_index:_activeProgramIndex});
+  var body={programs:_programs,active_index:_activeProgramIndex},ok=true;
+  if(JSON.stringify(body)!==JSON.stringify({programs:(remote&&remote.programs)||[],active_index:(remote&&remote.active_index)||0})){
+    const r=await fetch(AGENT_URL+'/workout-programs',{method:'POST',headers:authHeaders({'Content-Type':'application/json'}),body:JSON.stringify(body)});
+    ok=!!(r&&r.ok);
+  }
+  if(ok){setData('workout_programs_synced',at);if(getData('workout_programs_pending',null)===stamp)setData('workout_programs_pending',null);}
+  return ok;
+}
+async function pushProgramsToAgent(){try{var ok=await _progExchange();_progRefreshUi();return ok;}catch(e){return false;}}
+async function syncProgramsFromAgent(){try{await _progExchange();_progRefreshUi();}catch(e){}}
+function _progRefreshUi(){
+  rebuildDayGrid();rebuildLogDaySelect();buildProgramSettingsCard();(function(){var _ls=document.getElementById('log-day');var _lc=document.getElementById('structured-log');var _hr=_lc&&Array.from(_lc.querySelectorAll('input[data-type="reps"]')).some(function(i){return parseInt(i.value)>0;});if(_ls&&!_hr&&parseInt(_ls.value)!==_selectedProgramDay){_ls.value=_selectedProgramDay;prefillLog(_selectedProgramDay);}})();
 }
 function getActiveProgram(){return _programs[_activeProgramIndex]||_programs[0]||null;}
 function getActiveProgramDay(num){
