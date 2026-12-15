@@ -1007,6 +1007,25 @@ console.log('\n── Key functions ──────────────�
   G.alert = sv.alert; G.savePrograms = sv.save; G.closeModal = sv.cm;
 })();
 
+// Henrik, 2026-12-15: "Edit program needs to be able to rearrange days in the program", then "Handle to drag".
+(function(){
+  console.log('\n── Edit program: drag a day to a new place ───────');
+  const h = G._progDayHandleHtml(1, 3);
+  check('each day has a ≡ drag handle that starts the drag for that day', /≡/.test(h) && /_progDragStart\(event,1\)/.test(h) && /touch-action:none/.test(h), h);
+  check('…the handle is big enough to grab (not under 15px)', /font-size:(\d+)px/.test(h) && +h.match(/font-size:(\d+)px/)[1] >= 15);
+  check('…a one-day program has no handle', G._progDayHandleHtml(0, 1) === '');
+  check('…and the editor puts it on every day', String(G._renderProgOverlay).includes('_progDayHandleHtml(di,buf.days.length)'));
+  const days = () => [{ name: 'Day 1 — Legs', exercises: [{ name: 'Squat' }] }, { name: 'Day 2 — Pull', exercises: [] }, { name: 'Day 3 — Push', exercises: [] }, { name: 'Arms', exercises: [] }];
+  const a = G._progMoveDay(days(), 2, 0);
+  check('dragging Day 3 to the top makes it Day 1 and the others follow, renumbered', a.map(d => d.name).join('|') === 'Day 1 — Push|Day 2 — Legs|Day 3 — Pull|Arms', a.map(d => d.name).join('|'));
+  const b = G._progMoveDay(days(), 0, 3);
+  check('dragging Day 1 to the bottom keeps its exercises and a name without a Day prefix is left as it is', b.map(d => d.name).join('|') === 'Day 1 — Pull|Day 2 — Push|Arms|Day 4 — Legs' && b[3].exercises[0].name === 'Squat', b.map(d => d.name).join('|'));
+  check('dropping a day where it was changes nothing', G._progMoveDay(days(), 1, 1).map(d => d.name).join('|') === 'Day 1 — Legs|Day 2 — Pull|Day 3 — Push|Arms');
+  check('the drop place is how many other days sit above the pointer',
+    G._progDropIndex([100, null, 300, 400], 50) === 0 && G._progDropIndex([100, null, 300, 400], 350) === 2 && G._progDropIndex([100, null, 300, 400], 999) === 3);
+  check('a drop keeps the editor where it was scrolled', /var st=d\.body\.scrollTop;[\s\S]*_renderProgOverlay\(\);d\.body\.scrollTop=st/.test(String(G._progDragEnd)));
+})();
+
 // Henrik, 2026-12-15: "Also add if prod has latest staging or not, in red if not updated" — the same block in both apps.
 (function(){
   console.log('\n── Deploy: does prod have the latest staging ───────');

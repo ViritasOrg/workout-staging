@@ -1118,3 +1118,9 @@ next day; a new program gets it as Day 1, named after the session (`_uniqueProgr
 changed. `_logToProgramDay` keeps each exercise's sets with reps as the prescription (snapped and tagged by
 `applyTagFromReps`), the heaviest weight lifted as `kg`, bodyweight exercises at 0. The program editor's Add day has no
 7-day cap any more; the generator wizard still offers 1–7 days.
+
+## Rearranging days in Edit Program (Henrik, 2026-12-15)
+"Edit program needs to be able to rearrange days in the program", then "Handle to drag". Every day in the editor has a ≡
+handle (none when the program has one day); dragging it moves the day, with an accent line where it will land and the
+editor scrolling near its edges. On drop `_progMoveDay` moves the day and renumbers a "Day N — " prefix to the new place;
+a name without that prefix is left alone. The editor keeps its scroll position. The move is saved with Save Program.
