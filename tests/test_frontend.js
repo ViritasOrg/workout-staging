@@ -966,7 +966,25 @@ console.log('\n── Key functions ──────────────�
   const st = [{ name: 'A', days: [] }, { name: 'B', days: [{}], touchedAt: '2026-01-01T00:00:00.000Z' }, { name: 'C', days: [], touchedAt: '2026-01-01T00:00:00.000Z' }];
   const goneN = G._stampTouched(st, { programs: [{ name: 'B', days: [], touchedAt: '2026-01-01T00:00:00.000Z' }, { name: 'C', days: [], touchedAt: '2026-01-01T00:00:00.000Z' }, { name: 'Renamed Away', days: [] }] }, 'NOW');
   check('a save stamps the programs that are new or changed, and leaves the rest', st[0].touchedAt === 'NOW' && st[1].touchedAt === 'NOW' && st[2].touchedAt === '2026-01-01T00:00:00.000Z');
-  check('…and names every program that left the list (deleted or renamed)', JSON.stringify(goneN) === '["Renamed Away"]');
+  check('…and names every program that left the list', JSON.stringify(goneN) === '[{"name":"Renamed Away"}]');
+  // Henrik, 2026-12-15: "Stop using program name as identification, The two short programs was initially the same but
+  // I renamed it in prod. So each program needs a guid or something to identify them for the apps and backend, not to
+  // be shown to users though"
+  const ren = [{ id: 'p1', name: 'Shirt Ripper Express', days: [], touchedAt: '2026-01-01T00:00:00.000Z' }];
+  const goneR = G._stampTouched(ren, { programs: [{ id: 'p1', name: 'AI Custom Bulgarian Leg Mayhem', days: [], touchedAt: '2026-01-01T00:00:00.000Z' }] }, 'NOW');
+  check('ids: a renamed program is the same program, changed, not a delete', goneR.length === 0 && ren[0].touchedAt === 'NOW');
+  const goneI = G._stampTouched([{ id: 'p2', name: 'Doorframe', days: [] }], { programs: [{ id: 'p1', name: 'Doorframe', days: [] }] }, 'NOW');
+  check('ids: a program deleted and another made under its name is a delete by id', JSON.stringify(goneI) === '[{"id":"p1","name":"Doorframe"}]');
+  const mr = G._programsOnSync({ programs: [{ id: 's', name: 'AI Custom Bulgarian Leg Mayhem', touchedAt: '2026-12-15T21:44:12.594Z' }], active_index: 0 },
+    { programs: [{ id: 's', name: 'Shirt Ripper Express', touchedAt: '2026-12-16T00:00:00.000Z' }], active_index: 0 }, []);
+  check('ids: a program renamed on another device replaces this device\'s copy', nm(mr) === 'Shirt Ripper Express');
+  const md = G._programsOnSync({ programs: [{ id: 'a', name: 'Doorframe', touchedAt: '2026-12-01T00:00:00.000Z' }, { id: 'b', name: 'Doorframe', touchedAt: '2026-12-01T00:00:00.000Z' }], active_index: 0 },
+    {}, [{ id: 'a', name: 'Doorframe', at: '2026-12-10T00:00:00.000Z' }]);
+  check('ids: a delete removes that program only, not another with the same name', md.programs.map(p => p.id).join() === 'b');
+  const ip = [{ name: 'Doorframe' }, { name: 'New One' }, { id: 'x', name: 'A' }, { id: 'x', name: 'Copy of A' }];
+  G._progIds(ip, [{ id: 'd1', name: 'Doorframe' }]);
+  check('ids: a program saved before ids takes the backend\'s id for its name, a new one gets its own, a repeated id is replaced',
+    ip[0].id === 'd1' && /^[0-9a-f]{32}$/.test(ip[1].id) && ip[2].id === 'x' && ip[3].id && ip[3].id !== 'x');
   const tb = G._progTombs([{ name: 'X', at: '2026-12-10T00:00:00.000Z' }, { name: 'Old', at: '2026-01-01T00:00:00.000Z' }], [{ name: 'X', at: '2026-12-12T00:00:00.000Z' }, { name: 'Y', at: '2026-12-11T00:00:00.000Z' }], '2026-12-15T00:00:00.000Z');
   check('deleted names from both sides are joined, newest time each, and ones older than 90 days are let go', JSON.stringify(tb) === '[{"name":"X","at":"2026-12-12T00:00:00.000Z"},{"name":"Y","at":"2026-12-11T00:00:00.000Z"}]');
   check('settings sync: a pending key is left out of what the backend overwrites',
@@ -992,6 +1010,7 @@ console.log('\n── Key functions ──────────────�
     // The phone (staging, v1.433 screenshot): its new program; the backend only has the other one.
     setProgs([neuPhone, old], 0); resp = {ok: true, status: 200}; remoteList = { programs: [old], active_index: 0 };
     await S.syncProgramsFromAgent(); await settle();
+    check('ids: the sync gives every program an id and writes them to the backend', S._programs.every(p => p.id) && remoteList.programs.map(p => p.id).join() === S._programs.map(p => p.id).join());
     check('the phone\'s sync keeps its new program and writes it to the backend', names() === 'AI Custom Bulgarian Leg Mayhem|Doorframe Too Narrow' && rnames() === names(), rnames());
     // An older build on another device writes its one-program list over it; the phone's next sync must not lose it.
     remoteList = { programs: [old], active_index: 0 };
