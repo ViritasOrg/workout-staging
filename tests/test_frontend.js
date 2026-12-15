@@ -945,7 +945,23 @@ console.log('\n── Key functions ──────────────�
   const both2 = G._programsOnSync({ programs: [old], active_index: 0 }, { programs: [edited], active_index: 0 }, []);
   check('…a program on both sides: the newer edit wins', both2.programs.length === 1 && both2.programs[0].days.length === 1);
   const act = G._programsOnSync({ programs: [old, neu], active_index: 1 }, { programs: [other, old], active_index: 0 }, []);
-  check('…the active program stays the one this device had active', act.programs[act.active_index].name === 'AI Custom Leg Day Riot');
+  // Henrik, 2026-12-15: "the short program on the iphone isn't "in use" on the macbook?"
+  check('…with nobody having picked one, the backend\'s program in use is used here too', act.programs[act.active_index].name === 'Made On The iPad');
+  const pickPhone = G._programsOnSync({ programs: [old, Object.assign({}, neuPhone, { activeAt: '2026-12-15T22:30:00.000Z' })], active_index: 1 },
+    { programs: [Object.assign({}, old, { activeAt: '2026-12-15T21:00:00.000Z' }), neuPhone], active_index: 0 }, []);
+  check('…the program picked last on any device is the one in use (the phone\'s pick wins over the older Mac pick)', pickPhone.programs[pickPhone.active_index].name === neuPhone.name);
+  const onMac = G._programsOnSync({ programs: [Object.assign({}, old, { activeAt: '2026-12-15T21:00:00.000Z' }), neuPhone], active_index: 0 },
+    { programs: [old, Object.assign({}, neuPhone, { activeAt: '2026-12-15T22:30:00.000Z' })], active_index: 1 }, []);
+  check('…and the Mac takes the phone\'s newer pick', onMac.programs[onMac.active_index].name === neuPhone.name);
+  const keepPick = G._programsOnSync({ programs: [Object.assign({}, old, { activeAt: '2026-12-15T23:00:00.000Z' })], active_index: 0 },
+    { programs: [Object.assign({}, old, { touchedAt: '2026-12-16T00:00:00.000Z', days: [{}] })], active_index: 0 }, []);
+  check('…a newer edit elsewhere keeps the pick made here', keepPick.programs[0].activeAt === '2026-12-15T23:00:00.000Z' && keepPick.programs[0].days.length === 1);
+  const sa = [{ name: 'A' }, { name: 'B' }];
+  G._stampActive(sa, 1, { programs: [{ name: 'A' }, { name: 'B' }], active_index: 0 }, 'NOW');
+  check('picking another program stamps when it was picked', sa[1].activeAt === 'NOW' && !sa[0].activeAt);
+  const sb = [{ name: 'A' }, { name: 'B', activeAt: 'THEN' }];
+  G._stampActive(sb, 1, { programs: [{ name: 'A' }, { name: 'B' }], active_index: 1 }, 'NOW');
+  check('…and saving without changing the pick leaves it', sb[1].activeAt === 'THEN');
   check('programs sync: an empty backend keeps this device\'s list', nm(G._programsOnSync(local, {}, [])) === 'Doorframe Too Narrow|AI Custom Leg Day Riot');
   const st = [{ name: 'A', days: [] }, { name: 'B', days: [{}], touchedAt: '2026-01-01T00:00:00.000Z' }, { name: 'C', days: [], touchedAt: '2026-01-01T00:00:00.000Z' }];
   const goneN = G._stampTouched(st, { programs: [{ name: 'B', days: [], touchedAt: '2026-01-01T00:00:00.000Z' }, { name: 'C', days: [], touchedAt: '2026-01-01T00:00:00.000Z' }, { name: 'Renamed Away', days: [] }] }, 'NOW');

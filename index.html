@@ -1499,22 +1499,32 @@ function _stampTouched(programs,prev,now){var was={},gone=[];((prev&&prev.progra
 function _progTombs(a,b,now){var by={},cut=new Date(Date.parse(now)-PROG_TOMB_DAYS*86400000).toISOString();
   (a||[]).concat(b||[]).forEach(function(t){if(t&&t.name&&t.at&&t.at>=cut&&(!by[t.name]||t.at>by[t.name]))by[t.name]=t.at;});
   return Object.keys(by).sort().map(function(n){return{name:n,at:by[n]};});}
-function savePrograms(){_progSaveSeq++;var now=_nowStamp();var gone=_stampTouched(_programs,getData('workout_programs',null),now);
+// Henrik, 2026-12-15: "the short program on the iphone isn't "in use" on the macbook?" Which program is in use is one
+// choice for all devices: picking it stamps activeAt on that program, and the merge makes the newest activeAt the active one.
+function _stampActive(programs,idx,prev,now){var p=(programs||[])[idx];if(!p)return;var pp=prev&&prev.programs,pa=pp&&pp[(prev.active_index)||0];
+  if(!pa||pa.name!==p.name)p.activeAt=now;}
+function savePrograms(){_progSaveSeq++;var now=_nowStamp();_stampActive(_programs,_activeProgramIndex,getData('workout_programs',null),now);var gone=_stampTouched(_programs,getData('workout_programs',null),now);
   if(gone.length)setData('workout_programs_deleted',_progTombs(getData('workout_programs_deleted',[]),gone.map(function(n){return{name:n,at:now};}),now));
   setData('workout_programs',{programs:_programs,active_index:_activeProgramIndex});setData('workout_programs_pending',_nowStamp());pushProgramsToAgent();}
 // Pure: the merged list. Both lists by name, the newer touchedAt winning; a name in `deleted` goes when that delete is
 // at or after the program's touchedAt (so a program made again later under the same name stays). This device's order
-// first, then programs only the backend has. The active program stays the one this device had active.
+// first, then programs only the backend has. The active program is the one picked last on any device (activeAt).
 function _programsOnSync(local,remote,deleted){
   var lp=(local&&local.programs)||[],rp=(remote&&remote.programs)||[];
   var t=function(p){return (p&&p.touchedAt)||'';},del={},rBy={},seen={},out=[];
   (deleted||[]).forEach(function(d){if(d&&d.name)del[d.name]=d.at||'';});
   rp.forEach(function(p){if(p&&p.name)rBy[p.name]=p;});
   var gone=function(p){return del[p.name]!=null&&del[p.name]>=t(p);};
-  lp.forEach(function(p){if(!p||!p.name||seen[p.name])return;seen[p.name]=1;var r=rBy[p.name];var w=r&&t(r)>t(p)?r:p;if(!gone(w))out.push(w);});
+  var aAt=function(p){return (p&&p.activeAt)||'';};
+  lp.forEach(function(p){if(!p||!p.name||seen[p.name])return;seen[p.name]=1;var r=rBy[p.name];var w=r&&t(r)>t(p)?r:p;
+    if(r&&aAt(r)!==aAt(p)){w=Object.assign({},w);w.activeAt=aAt(r)>aAt(p)?r.activeAt:p.activeAt;}if(!gone(w))out.push(w);});
   rp.forEach(function(r){if(!r||!r.name||seen[r.name])return;seen[r.name]=1;if(!gone(r))out.push(r);});
-  var an=lp[(local&&local.active_index)||0];an=an&&an.name;var ai=-1;out.forEach(function(p,i){if(ai<0&&p.name===an)ai=i;});
-  if(ai<0)ai=lp.length?0:Math.min((remote&&remote.active_index)||0,Math.max(0,out.length-1));
+  // The program picked last on any device is in use (newest activeAt); with none picked yet, the backend's choice,
+  // else this device's.
+  var ai=-1,best='';out.forEach(function(p,i){if(aAt(p)>best){best=aAt(p);ai=i;}});
+  if(ai<0){var rn=rp[(remote&&remote.active_index)||0];rn=rn&&rn.name;out.forEach(function(p,i){if(ai<0&&p.name===rn)ai=i;});}
+  if(ai<0){var an=lp[(local&&local.active_index)||0];an=an&&an.name;out.forEach(function(p,i){if(ai<0&&p.name===an)ai=i;});}
+  if(ai<0)ai=0;
   return{programs:out,active_index:ai};
 }
 // Reads the backend, merges, applies the result here and writes it back when the backend's copy differs. A save made
