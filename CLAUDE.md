@@ -153,6 +153,7 @@ Single-file PWA: `index.html` (JS, CSS, HTML inline), `css/main.css`; `const VER
 - **Anything Henrik must run is one copy-paste bash block** (self-checking, self-verifying, OK / NOT OK; secrets through Bitwarden and `rekey.sh`); default to doing it in the session.
 - **Rotating the read-only key: replace in one step, never just delete**; an absent `CLAUDE_READONLY_API_KEY` is reported, never engineered around or widened. **Local clones are not up to date**: fetch first.
 - **Cross-app parity**: a settings, UX or structural change in one app is checked in the other.
+- **The Deploy card is the same in both staging apps** (Henrik, 2026-12-15: "I want the workout app to have the same deploy fedback as the peptide tracker, and add rules to repos to keep these on par"): its steps, last push, "Prod is running vX · staging is on vY" and the green/red "prod has the latest staging" line (`_prodStagingHtml`, prod's `staging-version.json` written by `promote-to-prod.yml`), the 25-minute wait and the stopped-watching record are one block in Peptide Tracker and Workout; a change to one is made in the other in the same session, with the same Deploy checks in both `tests/test_frontend.js`.
 
 ## Git workflow
 - `git fetch origin && git checkout -b <branch> origin/main`; `node --check` the extracted `<script>` before the PR; create the PR yourself; poll checks to `success`; merge yourself immediately when green; never merge red or pending; never ask Henrik to touch GitHub.

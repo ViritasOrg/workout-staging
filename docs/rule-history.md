@@ -11,3 +11,6 @@ Asked whether a Gym equipment list should change the programs and whether a Home
 
 ## 2026-11-15: no Peptide Tracker lines on the Workout charts
 Henrik: "also remove the dotted lines with protocol info from peptide tracker totally out of the Training app". The Volume, Strength, Exercise and Weight charts drew a dashed line per stack milestone (and, on Weight, a line per TRT injection) fetched from `/stack-milestones` and `/peptide-log`. The fetcher and every drawing of them were removed. In the same session: the Exercise tab's "No logged sets for this exercise yet." box showed permanently, because the stylesheet had no rule hiding `#exp-empty.hidden` (nor `#exp-charts.hidden`).
+
+## 2026-12-15: Deploy cards on par
+Henrik: "I want the workout app to have the same deploy fedback as the peptide tracker, and add rules to repos to keep these on par", then "Also add if prod has latest staging or not, in red if not updated". Workout had no "Prod is running" line and gave up watching a push after 5 minutes (prod CI alone takes longer), reporting a push that went on to land as "Timed out". Both apps now share the block; rule in `CLAUDE.md` Working rules.
