@@ -1033,6 +1033,10 @@ console.log('\n── Key functions ──────────────�
   check('the name field has an ✨ AI name button beside it', /id="prog-name-in"[^>]*value="Old Name"/.test(row) && /✨ AI name/.test(row) && /_progAiName\(\)/.test(row) && /display:flex/.test(row), row);
   check('…and the editor shows that row', String(G._renderProgOverlay).includes('_progNameRowHtml(buf.name,_progNameBusy,_progNameErr)'));
   check('…while it asks, the button says so and cannot be tapped twice', /disabled/.test(G._progNameRowHtml('x', true, '')) && /Naming…/.test(G._progNameRowHtml('x', true, '')));
+  // Henrik, 2026-12-15: "Clicking AI Name should show animation while waiting for an Name" (shimmer over the name).
+  check('while it asks, a shimmer sweeps over the Program Name field', /<div class="prog-name-wrap prog-name-shimmer"><input id="prog-name-in"/.test(G._progNameRowHtml('x', true, '')));
+  check('…and no shimmer when it is not asking', !/prog-name-shimmer/.test(G._progNameRowHtml('x', false, '')) && /<div class="prog-name-wrap"><input id="prog-name-in"/.test(G._progNameRowHtml('x', false, '')));
+  check('…the shimmer is an endless sweep across the field', /\.prog-name-wrap\.prog-name-shimmer::after\{[^}]*animation:progNameSweep [^}]*infinite;/.test(html) && /@keyframes progNameSweep\{to\{transform:translateX\(100%\);\}\}/.test(html));
   const err = G._progNameRowHtml('x', false, 'Add your API key first (Settings, Food key)');
   check('a failure says why, readable, with a link to the help page', /Add your API key first/.test(err) && /help\.html#program-ai-name/.test(err) && /font-size:15px/.test(err), err);
   const req = G._progNameReq({ name: 'Mine', goal: 'hypertrophy', days: [{ name: 'Day 1 — Legs', exercises: [{ name: 'Squat' }, { name: '' }] }] }, [{ name: 'Mine' }, { name: 'Swole Patrol' }], 0);
