@@ -1111,6 +1111,8 @@ save clears it; while it is pending, `syncProgramsFromAgent` keeps this device's
 saved after it, `_programsOnSync`) and sends it again. A save made while the sync's GET is on its way counts as pending
 too. Settings sync follows the same rule (`wkt-settings-pending`, `_settingsOnSync`), in Peptide Tracker as well.
 
+**Programs merge across devices** (Henrik, 2026-12-15: *"why can I not see my new program on an other device? I have a new 3-day program on my iphone but when I use Chrome on my macbook, I only see one program???"*). A POST to `/workout-programs` replaces the whole list, so a device with an older list (a stale pending save, or a save before its first sync) wrote it over the other device's new program; the merge only added a backend program that carried a `touchedAt`, which nothing stamped. Now `savePrograms()` stamps `touchedAt` on every new or changed program (`_stampTouched`), and every push and sync runs `_progExchange()`: read the backend, merge by name with `_programsOnSync(local, remote, syncedAt)`, apply it here, write it back only when it differs. `syncedAt` (`workout_programs_synced`) is the last time this device and the backend agreed: a program on both sides takes the newer `touchedAt`; one on one side only is kept if touched since then, otherwise it was deleted on the other side. Before the first exchange nothing is dropped, so the first run of this version puts every device's programs together.
+
 ## Save to Program from History (Henrik, 2026-12-14/15)
 "add a Copy day from history into a program ... pick and existing program or Create a new program", then "It should add a
 day, so allow a program to be any number of days not just 1-7". A History session has SAVE TO PROGRAM under EDIT SESSION.
