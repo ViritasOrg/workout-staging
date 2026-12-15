@@ -8116,7 +8116,7 @@ check('…regular, wide, diamond and archer push-ups keep 64%',
   // Henrik, 2026-11-21: "The Save Workout should be bottom of page and not take screen space unless I browse down to it"
   const _saveBarCss = (html.match(/\.log-savebar\{([^}]*)\}/) || [])[1];
   check('Save is the last thing in the Log form, after the exercises, with the progress line',
-    /<div id="structured-log"><\/div>\s*<div class="log-savebar"><button class="btn btn-primary" onclick="saveLog\(\)">SAVE WORKOUT<\/button><div id="log-progress"><\/div><\/div>\s*<\/div>/.test(html));
+    /<div id="structured-log"><\/div>\s*<div class="log-savebar"><div class="log-savebar-row"><button class="btn log-edit-close" onclick="closeLogEdit\(\)">CLOSE<\/button><button class="btn btn-primary" onclick="saveLog\(\)">SAVE WORKOUT<\/button><\/div><div id="log-progress"><\/div><\/div>\s*<\/div>/.test(html));
   check('…and it scrolls with the page: never sticky or fixed over the exercises',
     typeof _saveBarCss === 'string' && !/position\s*:|bottom\s*:|z-index\s*:/.test(_saveBarCss), _saveBarCss);
   check('typing a rep updates the draft AND the progress', String(G.prefillLog).includes('container.oninput=_onLogInput') && String(G._onLogInput).includes('scheduleDraft()') && String(G._onLogInput).includes('_updateLogProgress()'));
@@ -8880,13 +8880,45 @@ check('…regular, wide, diamond and archer push-ups keep 64%',
   G.logs = _keepLogs; delete _idStore['history-list']; delete _idStore['log-session-name'];
 }
 
+// ── Editing a History session is an overlay over Profile → History ───────────
+// Henrik, 2026-12-15: "Editing a History entry takes you into the Log tab and out of profile, not ok, edit is done as an
+// overlay still in Profile->History. Also add a close button next to Save if you don't want to do any changes".
+{
+  console.log('\n── History edit overlay ───────');
+  const vm = require('vm');
+  const a = html.indexOf('function _logEditOpen(){'), b = html.indexOf('function editLog(id){');
+  check('the overlay helpers sit before editLog', a > 0 && b > a);
+  const mk = (id) => { const cls = new Set(); return { id, value: 'x', hidden: false, scrollTop: 50,
+    classList: { add: c => cls.add(c), remove: c => cls.delete(c), contains: c => cls.has(c) } }; };
+  const els = {}; ['page-log', 'log-edit-id', 'log-session-name', 'log-date', 'log-day'].forEach(id => { els[id] = mk(id); });
+  const body = mk('body'); let prefilled = null;
+  const ctx = vm.createContext({ document: { getElementById: id => els[id] || null, body },
+    prefillLog: d => { prefilled = d; }, _nextTrainingDay: () => 3, _selectedProgramDay: undefined, Date });
+  vm.runInContext(html.slice(a, b), ctx);
+  ctx._openLogEdit();
+  check('EDIT SESSION opens the Log form as an overlay', ctx._logEditOpen() === true && els['page-log'].classList.contains('log-edit-overlay'));
+  check('the page under the overlay is locked from scrolling', body.classList.contains('locked'));
+  check('the overlay opens at its top', els['page-log'].scrollTop === 0);
+  ctx.closeLogEdit();
+  check('CLOSE removes the overlay and unlocks the page', !ctx._logEditOpen() && !body.classList.contains('locked'));
+  check('CLOSE leaves edit mode (no log-edit-id)', els['log-edit-id'].value === '');
+  check('CLOSE hides and clears the session name field', els['log-session-name'].hidden === true && els['log-session-name'].value === '');
+  check('CLOSE puts the Log form back on today and the next day', els['log-date'].value === new Date().toISOString().split('T')[0] && els['log-day'].value === 3 && prefilled === 3);
+  const edit = String(G.editLog);
+  check('editLog opens the overlay', /closeModal\('logDetailModal'\);_openLogEdit\(\);/.test(edit));
+  check('editLog no longer switches to the Log tab', !/_currentPage='log'/.test(edit) && !/tab-btn-log/.test(edit) && !/showPage\('log'/.test(edit));
+  check('a CLOSE button sits next to SAVE WORKOUT', /<div class="log-savebar-row"><button class="btn log-edit-close" onclick="closeLogEdit\(\)">CLOSE<\/button><button class="btn btn-primary" onclick="saveLog\(\)">SAVE WORKOUT<\/button><\/div>/.test(html));
+  check('CLOSE shows only while editing from History', /\.log-savebar-row \.log-edit-close\{display:none;/.test(html) && /#page-log\.log-edit-overlay \.log-edit-close\{display:block;\}/.test(html));
+  check('the overlay covers the screen above the nav, below the modals', /#page-log\.log-edit-overlay\{display:block;position:fixed;inset:0;z-index:150;/.test(html));
+}
+
 // ── Saving a History edit returns to History ─────────────────────────────────
 // Henrik, 2026-12-12: "After I hit Save I am taken to Log training tab, I want to just see the list of sessions in history instead".
 {
   console.log('\n── Save from History edit ───────');
   check('saving an edited History session goes to the History list', G._pageAfterSave(1765400000000) === 'history');
   check('saving a new session stays on Log', G._pageAfterSave(null) === null);
-  check('saveLog opens the page _pageAfterSave names, after the saved alert', /alert\('Workout saved! 💪'\+volMsg\);var _after=_pageAfterSave\(editId\);if\(_after\)showPage\(_after\);/.test(String(G.saveLog)));
+  check('saveLog opens the page _pageAfterSave names, after the saved alert', /alert\('Workout saved! 💪'\+volMsg\);if\(editId&&_logEditOpen\(\)\)\{_endLogEdit\(\);renderHistory\(\);return;\}var _after=_pageAfterSave\(editId\);if\(_after\)showPage\(_after\);/.test(String(G.saveLog)));
   check('History is a page under Profile, so showPage lands there', /profile:\['profile','progress','history'\]/.test(html));
 }
 
