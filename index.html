@@ -2080,7 +2080,7 @@ function _renderProgOverlay(){
     return;
   }
   // Edit mode
-  html+='<div style="margin-bottom:20px;"><div style="font-size:11px;font-weight:600;text-transform:uppercase;letter-spacing:1px;color:var(--muted);margin-bottom:8px;">Program Name</div><input id="prog-name-in" type="text" value="'+_escP(buf.name)+'" oninput="_progEditBuf.name=this.value" style="width:100%;background:var(--surface2);border:1px solid var(--border);border-radius:8px;padding:11px 14px;color:var(--text);font-size:15px;font-weight:600;font-family:var(--font-ui);outline:none;box-sizing:border-box;"></div>';
+  html+='<div style="margin-bottom:20px;"><div style="font-size:11px;font-weight:600;text-transform:uppercase;letter-spacing:1px;color:var(--muted);margin-bottom:8px;">Program Name</div>'+_progNameRowHtml(buf.name,_progNameBusy,_progNameErr)+'</div>';
   buf.days.forEach(function(day,di){
     html+='<div class="prog-day-section"><div class="prog-day-header">'+_progDayHandleHtml(di,buf.days.length)+'<div style="flex:1;">';
     html+='<div style="font-size:10px;color:var(--muted);text-transform:uppercase;letter-spacing:1px;margin-bottom:4px;">Day '+(di+1)+'</div>';
@@ -2177,6 +2177,34 @@ function _progDragEnd(){
   d.secs.forEach(function(s){s.style.boxShadow='';s.style.transform='';s.style.opacity='';s.style.zIndex='';});
   if(d.to===d.from)return;
   var st=d.body.scrollTop;_progMoveDay(_progEditBuf.days,d.from,d.to);_renderProgOverlay();d.body.scrollTop=st;
+}
+// Henrik, 2026-12-15: "Programs need an AI naming feature, if I edit a program I want to either write a name or have AI
+// make a fun one like the generated ones", then "button beside the name, real AI". ✨ AI name asks POST
+// /program-ai/name (the user's own AI key, as Ask AI) for a fun name that fits the days, never one another program has.
+var PROG_NAME_HELP='help.html#program-ai-name',_progNameBusy=false,_progNameErr='';
+function _progNameRowHtml(name,busy,err){
+  var h='<div id="prog-name-row"><div style="display:flex;gap:8px;align-items:stretch;">';
+  h+='<input id="prog-name-in" type="text" value="'+_escP(name)+'" oninput="_progEditBuf.name=this.value" style="flex:1;min-width:0;background:var(--surface2);border:1px solid var(--border);border-radius:8px;padding:11px 14px;color:var(--text);font-size:15px;font-weight:600;font-family:var(--font-ui);outline:none;box-sizing:border-box;">';
+  h+='<button id="prog-ai-name" onclick="_progAiName()"'+(busy?' disabled':'')+' style="flex-shrink:0;background:var(--surface2);border:1px solid var(--accent);color:var(--accent);border-radius:8px;padding:0 14px;font-size:15px;font-weight:700;cursor:pointer;font-family:var(--font-ui);white-space:nowrap;">'+(busy?'Naming…':'✨ AI name')+'</button></div>';
+  if(err)h+='<div data-prog-name-err="1" style="margin-top:8px;color:var(--danger);font-size:15px;font-weight:600;line-height:1.4;">'+_escP(err)+' <a href="'+PROG_NAME_HELP+'" onclick="return openHelp(this)" style="color:var(--accent);font-weight:700">What this means</a></div>';
+  return h+'</div>';
+}
+function _progNameReq(buf,programs,idx){
+  var taken=(programs||[]).filter(function(p,i){return i!==idx&&p&&p.name;}).map(function(p){return String(p.name);});
+  return{program:{name:buf.name||'',days:(buf.days||[]).map(function(d){return{name:d.name||'',exercises:(d.exercises||[]).map(function(x){return x.name;}).filter(Boolean)};})},
+    goal:String(buf.goal||(buf.gen&&buf.gen.goal)||''),taken:taken};
+}
+function _progNameRefresh(){var el=document.getElementById('prog-name-row');if(el)el.outerHTML=_progNameRowHtml(_progEditBuf?_progEditBuf.name:'',_progNameBusy,_progNameErr);}
+async function _progAiName(){
+  if(_progNameBusy||!_progEditBuf)return;
+  _progNameBusy=true;_progNameErr='';_progNameRefresh();
+  try{
+    var r=await fetch(AGENT_URL+'/program-ai/name',{method:'POST',headers:authHeaders({'Content-Type':'application/json'}),body:JSON.stringify(_progNameReq(_progEditBuf,_programs,_progEditIdx))});
+    var j=await r.json().catch(function(){return{};});
+    if(r.ok&&j&&j.name){if(_progEditBuf)_progEditBuf.name=j.name;}
+    else _progNameErr=(j&&typeof j.detail==='string')?j.detail:'The AI name request failed (HTTP '+r.status+'). Tap AI name again, or type a name.';
+  }catch(e){_progNameErr='Could not reach the server. Check your connection and tap AI name again, or type a name.';}
+  _progNameBusy=false;_progNameRefresh();
 }
 function _progRmDay(di){if(_progEditBuf.days.length<=1){alert('Program needs at least 1 day');return;}_progEditBuf.days.splice(di,1);_renderProgOverlay();}
 function _progAddDay(){_progEditBuf.days.push({name:'Day '+(_progEditBuf.days.length+1)+' — New Day',warmup:false,exercises:[{name:'Squat',scheme:'3×10',tag:'strength',sets:'10-10-10',kg:0}]});_renderProgOverlay();}
