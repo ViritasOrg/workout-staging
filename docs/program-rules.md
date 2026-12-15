@@ -1109,3 +1109,12 @@ phone's list with the backend's. Now `savePrograms()` stamps `workout_programs_p
 save clears it; while it is pending, `syncProgramsFromAgent` keeps this device's list (plus any program another device
 saved after it, `_programsOnSync`) and sends it again. A save made while the sync's GET is on its way counts as pending
 too. Settings sync follows the same rule (`wkt-settings-pending`, `_settingsOnSync`), in Peptide Tracker as well.
+
+## Save to Program from History (Henrik, 2026-12-14/15)
+"add a Copy day from history into a program ... pick and existing program or Create a new program", then "It should add a
+day, so allow a program to be any number of days not just 1-7". A History session has SAVE TO PROGRAM under EDIT SESSION.
+It lists every program ("<name> — add as Day N") and Create a new program. An existing program gets the session as its
+next day; a new program gets it as Day 1, named after the session (`_uniqueProgramName`); the active program is not
+changed. `_logToProgramDay` keeps each exercise's sets with reps as the prescription (snapped and tagged by
+`applyTagFromReps`), the heaviest weight lifted as `kg`, bodyweight exercises at 0. The program editor's Add day has no
+7-day cap any more; the generator wizard still offers 1–7 days.
