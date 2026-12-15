@@ -1124,3 +1124,12 @@ changed. `_logToProgramDay` keeps each exercise's sets with reps as the prescrip
 handle (none when the program has one day); dragging it moves the day, with an accent line where it will land and the
 editor scrolling near its edges. On drop `_progMoveDay` moves the day and renumbers a "Day N — " prefix to the new place;
 a name without that prefix is left alone. The editor keeps its scroll position. The move is saved with Save Program.
+
+## AI name in Edit Program (Henrik, 2026-12-15)
+"Programs need an AI naming feature, if I edit a program I want to either write a name or have AI make a fun one like the
+generated ones", then "button beside the name, real AI". Edit Program has ✨ AI name beside the Program Name field. It sends
+the program's days and exercises, its goal and every other program's name to `POST /program-ai/name` (backend
+`routers/program_ai.py`), which asks the AI on the user's own key, whatever provider it is for (the Food key, as Ask AI and
+the food log) for a short fun name, never one another program has or the current one. The name lands in the field and is
+saved with Save Program; typing a name still works. A failure shows the server's reason with a link to
+`help.html#program-ai-name`.
