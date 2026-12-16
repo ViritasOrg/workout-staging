@@ -8930,6 +8930,12 @@ check('…regular, wide, diamond and archer push-ups keep 64%',
   check('…with no scroll when the keyboard was not up', scrolled === 1);
   check('…the stylesheet hides the bar only then', /body\.kb-open \.navbar\{display:none;\}/.test(html));
   check('…wired to focus moving and the screen resizing', /addEventListener\('focusin',_kbSync\)/.test(html) && /addEventListener\('focusout'/.test(html) && /visualViewport\.addEventListener\('resize'/.test(html));
+  // Henrik, 2026-12-16: "Bottom tab bar menu scrolls with page again, pls make sure to fix this regression properly this time"
+  check('bar pin: iOS left the layout short (visible area reaches 300px lower): the bar moves down by that', G._navGap({height: 844, offsetTop: 0, scale: 1}, 544) === 300);
+  check('bar pin: the visible area scrolled inside a taller layout: the bar moves up to its bottom', G._navGap({height: 500, offsetTop: 100, scale: 1}, 844) === -244);
+  check('bar pin: no gap (normal case) leaves the bar where CSS puts it', G._navGap({height: 844, offsetTop: 0, scale: 1}, 844) === 0 && G._navGap({height: 844.4, offsetTop: 0, scale: 1}, 844) === 0);
+  check('bar pin: pinch zoom and no visualViewport leave it alone', G._navGap({height: 400, offsetTop: 0, scale: 2}, 844) === 0 && G._navGap(null, 844) === 0);
+  check('bar pin: runs when the visible area resizes or scrolls and when the page scrolls', /visualViewport\.addEventListener\('scroll',_navPin\)/.test(html) && /addEventListener\('scroll',_navPin/.test(html) && /_navPin\(\);setTimeout\(_navPin,120\)/.test(html));
   G.document.body = _b; G.document.activeElement = _ae; G.window.scrollTo = _st;
 }
 
