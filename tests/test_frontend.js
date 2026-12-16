@@ -866,7 +866,7 @@ console.log('\n── Key functions ──────────────�
     check('a successful upload says nothing', err === '' && alerts.length === 2, String(err));
     G.alert = sv.alert;
   });
-  check('saveLog uploads through the reporting path', /_logStartedAt=null;_pushSavedLog\(newLog\);/.test(html));
+  check('saveLog uploads through the reporting path', /_afterLogSaved\(newLog,editId\);_pushSavedLog\(newLog\);/.test(html));
 })();
 
 // Henrik 2026-09-30, at the gym: "updating the PWA build wiped my progress from Log ... I want
@@ -911,7 +911,7 @@ console.log('\n── Key functions ──────────────�
   // the backend's log list already holds the saved workout.
   const callers = (html.match(/clearDraft\(\)/g) || []).length;
   check('draft deletion happens only after the log is safely on the backend', callers === 3, 'clearDraft() occurrences: ' + callers);
-  check('saveLog marks the draft saved instead of deleting it', /_markDraftSaved\(newLog\.id\);_logStartedAt=null;_pushSavedLog\(newLog\)/.test(html));
+  check('saveLog marks the draft saved instead of deleting it', /_afterLogSaved\(newLog,editId\);_pushSavedLog\(newLog\)/.test(html) && /function _afterLogSaved\(log,editId\)\{if\(editId\)return false;_markDraftSaved\(log\.id\);_logStartedAt=null;/.test(html));
   check('the Log page opens on the in-progress workout\'s day', /var _ad=_activeDraft\(\);if\(_ad\)\{var _adn=parseInt\(_ad\.day\)/.test(html));
 })();
 
@@ -8910,6 +8910,33 @@ check('…regular, wide, diamond and archer push-ups keep 64%',
   check('History shows a drop set as "Drop set" with Top, Drop 1, Drop 2', det.innerHTML.includes('Curl — Drop set') && det.innerHTML.includes('>Top<') && det.innerHTML.includes('>Drop 2<') && det.innerHTML.includes('>Row<') && det.innerHTML.includes('>S1<'));
   check('the drop-set card and the switch are readable', /\.ex-card\[data-hurry-drop\] \.exc-rx::before\{content:'DROP SET · each row to failure';font-size:15px;font-weight:700;color:var\(--accent\)/.test(html) && /\.hurry-mode\{[^}]*font-size:16px/.test(html));
   sandbox.openModal = _om; G.logs = _keep; sandbox.addSetToCard = _prevAdd; G.document.getElementById = _gid;
+}
+
+// ── A History edit never becomes the workout in progress ──────────────────────
+// Henrik, 2026-12-16: "Why do I have a half filled Log appearing in app?" The 15 Dec session came back as a draft
+// started at 22:19 EET: editing it in History had saved it as the workout in progress.
+{
+  console.log('\n── History edit and the draft ───────');
+  const _src2 = fs.readFileSync(htmlPath, 'utf8');
+  const _sd = _src2.slice(_src2.indexOf('function _logEditOpen(){'), _src2.indexOf('\n', _src2.indexOf('function _logEditOpen(){')));
+  const _fn = _src2.slice(_src2.indexOf('function saveDraft(){'), _src2.indexOf('\n', _src2.indexOf('function saveDraft(){')));
+  let editing = true; const wrote = [];
+  const D = vm.createContext({ setData: (k, v) => wrote.push(k), _draftNet: () => wrote.push('net'), _hurryPct: 100, _hurryMode: '', _deloadActive: false,
+    unitLabel: () => 'kg', _oneOffFor: () => null, _logStartedAt: null, Date, Array, parseInt, parseFloat, String,
+    document: { getElementById: id => id === 'page-log' ? { classList: { contains: () => editing } }
+      : id === 'structured-log' ? { querySelectorAll: sel => /reps/.test(sel) ? [{ value: '12' }] : [] } : { value: id === 'log-day' ? '3' : '2026-12-15' } } });
+  vm.runInContext(_sd + '\n' + _fn, D);
+  D.saveDraft();
+  check('history edit: typing in or leaving a History edit saves no draft', wrote.length === 0 && D._logStartedAt === null, wrote.join());
+  const _als = _src2.slice(_src2.indexOf('function _afterLogSaved('), _src2.indexOf('\n', _src2.indexOf('function _afterLogSaved(')));
+  const marked = []; const A = vm.createContext({ _markDraftSaved: id => marked.push(id), _logStartedAt: '2026-12-16T13:00:00.000Z' });
+  vm.runInContext(_als, A);
+  A._afterLogSaved({ id: 1797345179155 }, 1797345179155);
+  check('history edit: saving it leaves the workout in progress and its start time alone', marked.length === 0 && A._logStartedAt === '2026-12-16T13:00:00.000Z');
+  A._afterLogSaved({ id: 42 }, null);
+  check('…while saving the workout in progress marks it saved and ends its timer', marked.join() === '42' && A._logStartedAt === null);
+  editing = false; D.saveDraft();
+  check('…while the workout in progress is still saved as before', wrote.indexOf('wkt-draft') >= 0, wrote.join());
 }
 
 // ── The bottom bar and the iOS keyboard ──────────────────────────────────────
