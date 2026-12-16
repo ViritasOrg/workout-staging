@@ -626,9 +626,10 @@ in backend as well and remembered and recovered if app is updated, and never del
 final Log is saved permanently."*
 
 The draft (`wkt-draft`, mirrored to `PUT /workout-draft` on every change) is deleted in exactly
-two places, both after the finished log is safely on the backend:
+three places: two after the finished log is safely on the backend, and Henrik's own REMOVE:
 - `_pushSavedLog` once the upload of that log succeeded (`_clearSavedDraft(log.id)`);
-- `syncWorkoutLogsFromAgent` when the backend's list already holds the saved log.
+- `syncWorkoutLogsFromAgent` when the backend's list already holds the saved log;
+- **REMOVE beside SAVE WORKOUT** (Henrik, 2026-12-16: *"Can we add a remove log button that has an extra \"are you sure\" step"*): `removeLogDraft()` asks first (`REMOVE_LOG_ASK`, says it deletes on all devices), then clears the draft here and on the backend and opens a fresh form for the day. Hidden in a History edit, where CLOSE stands in its place.
 
 Everything else keeps it:
 - **Saving on the phone only marks it** (`savedLogId`). A marked draft never restores again,

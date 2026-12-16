@@ -309,6 +309,8 @@
   .log-savebar-row .btn-primary{flex:1;}
   .log-savebar-row .log-edit-close{display:none;flex:0 0 auto;width:auto;background:var(--surface2);color:var(--text);border:1px solid var(--border);padding-left:22px;padding-right:22px;}
   #page-log.log-edit-overlay .log-edit-close{display:block;}
+  .log-savebar-row .log-remove{flex:0 0 auto;width:auto;background:var(--surface2);color:var(--text);border:1px solid var(--border);padding-left:22px;padding-right:22px;}
+  #page-log.log-edit-overlay .log-remove{display:none;}
   .log-savebar{margin:4px -16px -16px;padding:16px 16px 12px;background:linear-gradient(rgba(21,19,15,0),var(--surface) 26%);border-radius:0 0 12px 12px;}
   #log-progress{text-align:center;font-size:12px;color:var(--muted);margin-top:6px;min-height:15px;}
   .exm-row{display:flex;width:100%;align-items:center;justify-content:space-between;gap:10px;background:none;border:0;border-bottom:1px solid var(--border);border-radius:0;padding:13px 12px;color:var(--text);font-size:15px;text-align:left;cursor:pointer;font-family:var(--font-ui);}
@@ -379,7 +381,7 @@
         <div id="log-hurry"></div>
       </div>
       <div id="structured-log"></div>
-      <div class="log-savebar"><div class="log-savebar-row"><button class="btn log-edit-close" onclick="closeLogEdit()">CLOSE</button><button class="btn btn-primary" onclick="saveLog()">SAVE WORKOUT</button></div><div id="log-progress"></div></div>
+      <div class="log-savebar"><div class="log-savebar-row"><button class="btn log-edit-close" onclick="closeLogEdit()">CLOSE</button><button class="btn log-remove" onclick="removeLogDraft()">REMOVE</button><button class="btn btn-primary" onclick="saveLog()">SAVE WORKOUT</button></div><div id="log-progress"></div></div>
     </div>
   </div>
   <div class="page" id="page-macros"><div id="water-log-body"></div><div id="food-log-body"></div><div id="wk-macro-targets"></div></div>
@@ -3706,6 +3708,12 @@ function _draftHasReps(d){if(!d)return false;var _r=function(a){return Array.isA
 // restored in that order, so inserting before whatever currently holds the index rebuilds it.
 function _restoreCustomCardPos(container,card,pos){if(!container||!card||pos==null||pos<0)return;var rest=Array.prototype.slice.call(container.querySelectorAll('.ex-card')).filter(function(n){return n!==card;});var ref=rest[pos];if(ref)container.insertBefore(card,ref);}
 function restoreDraft(day){var d=getData('wkt-draft',null);var _today=new Date().toISOString().split('T')[0];if(!d||d.savedLogId||String(d.day)!==String(day))return;if(!_draftHasReps(d)||_draftLog(d))return;if((d.deload===undefined?false:!!d.deload)!==!!_deloadActive)return;if((d.unit||'kg')!==unitLabel())return;if(d.startedAt)_logStartedAt=d.startedAt;if(d.hurry)_hurryPct=_hurryClamp(d.hurry);if(d.hurryMode==='drop'){_hurryMode='drop';_hurryDrops=parseInt(d.hurryDrops)||0;}var dateEl=document.getElementById('log-date');var wEl=document.getElementById('log-weight');if(d.date&&dateEl)dateEl.value=d.date;if(d.weight&&wEl)wEl.value=d.weight;var c=document.getElementById('structured-log');if(!c)return;if(d.sets&&!d.tmpl){Object.entries(d.sets).forEach(function(e){var p=e[0].split('_');var inp=c.querySelector('input[data-ex="'+p[0]+'"][data-set="'+p[1]+'"][data-type="'+p[2]+'"]');if(inp&&e[1]!==undefined)inp.value=e[1];});return;}if(!d.tmpl)return;var _usedCards=[];Object.entries(d.tmpl).forEach(function(e){var ei=e[0];var td=e[1];var card=null;if(d.v===2){var _base=ei.replace(/#\d+$/,'');var _cs=c.querySelectorAll('.ex-card:not([data-custom="true"])');for(var _ci=0;_ci<_cs.length;_ci++){if(_cs[_ci].dataset.tplName===_base&&_usedCards.indexOf(_cs[_ci])<0){card=_cs[_ci];break;}}}else{card=c.querySelector('[data-ex-idx="'+ei+'"]');}if(!card)return;_usedCards.push(card);if(td.swapped){var ne=card.querySelector('[data-ex-name]');if(ne)ne.textContent=td.swapped;card.dataset.swappedName=td.swapped;}if(td.gear){var gv=parseFloat(td.gear);if(gv&&gv!==1)card.dataset.gear=gv;}var sr=card.querySelector('.sets-row');if(!sr||!td.kg)return;for(var _g=0;sr.children.length<td.kg.length&&_g<40;_g++)addSetToCard(card);var ki=sr.querySelectorAll('input[data-type="kg"]');var ri=sr.querySelectorAll('input[data-type="reps"]');td.kg.forEach(function(v,i){if(ki[i]&&v!=='')ki[i].value=v;});(td.reps||[]).forEach(function(v,i){if(ri[i]&&v!=='')ri[i].value=v;});});if(d.custom&&d.custom.length)d.custom.forEach(function(cx){addCustomExercise();var cards=c.querySelectorAll('.ex-card[data-custom="true"]');var card=cards[cards.length-1];if(!card)return;_restoreCustomCardPos(c,card,cx.pos);var ni=card.querySelector('[data-custom-name]');if(ni&&cx.name){ni.value=cx.name;onCustomExPicked(ni);}if(cx.gear){var cgv=parseFloat(cx.gear);if(cgv&&cgv!==1)card.dataset.gear=cgv;}var sr=card.querySelector('.sets-row');if(!sr||!cx.kg)return;for(var _g2=0;sr.children.length<cx.kg.length&&_g2<40;_g2++)addSetToCard(card);var ki=sr.querySelectorAll('input[data-type="kg"]');var ri=sr.querySelectorAll('input[data-type="reps"]');cx.kg.forEach(function(v,i){if(ki[i]&&v!=='')ki[i].value=v;});(cx.reps||[]).forEach(function(v,i){if(ri[i]&&v!=='')ri[i].value=v;});});}
+// Henrik, 2026-12-16: "Can we add a remove log button that has an extra "are you sure" step". REMOVE beside SAVE WORKOUT
+// (not in a History edit) deletes the workout in progress, here and on the backend, once confirmed, and gives a fresh form.
+// The one delete of a draft that is not after a saved log: Henrik asks for it.
+var REMOVE_LOG_ASK='Remove this workout in progress?\n\nThe sets you\'ve entered are deleted on all your devices. This cannot be undone.';
+function removeLogDraft(){if(_logEditOpen())return false;if(!confirm(REMOVE_LOG_ASK))return false;clearDraft();_logStartedAt=null;
+  var dy=document.getElementById('log-day');var day=(dy&&dy.value)||_selectedProgramDay;if(day)prefillLog(day);return true;}
 function clearDraft(){localStorage.removeItem('wkt-draft');_draftNet(null);}
 // Henrik 2026-10-01: a saved workout came back as "in progress" on the next launch. Draft
 // writes went out as independent requests, so on a slow connection the last autosave PUT
