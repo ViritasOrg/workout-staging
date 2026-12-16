@@ -650,6 +650,7 @@ Everything else keeps it:
 - **Draft requests go out one at a time, in order** (`_draftNet`). Independent requests let a
   slow autosave PUT land after the post-save DELETE and resurrect the session on the backend.
 
+- **A History edit is never the workout in progress** (Henrik, 2026-12-16: *"Why do I have a half filled Log appearing in app?"*, the saved 15 Dec session back as a draft started 22:19 EET). The History edit fills the same Log form, so typing in it or the app going to the background saved it as a new draft; `saveDraft` now does nothing while `_logEditOpen()`. Saving the edit no longer marks the real draft saved or clears its start time (`_afterLogSaved` returns at once with an `editId`), which had let `_pushSavedLog` delete the workout being logged that day.
 Tests pin every one of these; `clearDraft()` appearing more than its definition plus the two
 calls above is a failing test, not an oversight.
 
