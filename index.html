@@ -289,8 +289,9 @@
   .exc-last{font-family:var(--font-mono);font-size:12px;color:var(--muted);margin-top:6px;}
   .exc-gear[hidden],.exc-last[hidden],.set-bw[hidden]{display:none;}
   .sets-row{display:grid;gap:6px;margin-top:10px;}
-  .set-row{display:grid;grid-template-columns:30px 1fr 1fr;gap:6px;align-items:center;}
-  .ex-card[data-load="none"] .set-row{grid-template-columns:30px 1fr;}
+  .set-row{display:grid;grid-template-columns:30px 1fr 1fr 52px;gap:6px;align-items:center;}
+  .ex-card[data-load="none"] .set-row{grid-template-columns:30px 1fr 52px;}
+  .set-time{font-size:15px;color:var(--text);text-align:center;font-variant-numeric:tabular-nums;}
   .set-n{font-size:12px;color:var(--muted);font-variant-numeric:tabular-nums;}
   input.set-in{height:40px;padding:0 6px;border:1px solid var(--border-strong);text-align:center;font-size:16px;font-weight:650;font-variant-numeric:tabular-nums;}
   input.set-kg{color:var(--accent);}
@@ -4624,7 +4625,11 @@ function _loadMode(name,isBW){return _isUnloadedEx(name)?'none':(isBW?'bw':'kg')
 function _setRowInner(i,exAttr,kgVal,mode){return '<span class="set-n">S'+(i+1)+'</span>'
   +'<input type="'+(mode==='kg'?'text':'hidden')+'" class="set-in set-kg" inputmode="decimal" value="'+_escP(kgVal==null?'':kgVal)+'" placeholder="'+unitLabel()+'"'+exAttr+' data-type="kg" oninput="propagateWeight(this)">'
   +'<span class="set-bw"'+(mode==='bw'?'':' hidden')+'>BW</span>'
-  +'<input type="text" class="set-in set-reps" inputmode="numeric" pattern="[0-9]*" placeholder="reps"'+exAttr+' data-type="reps">';}
+  +'<input type="text" class="set-in set-reps" inputmode="numeric" pattern="[0-9]*" placeholder="reps"'+exAttr+' data-type="reps">'
+  +'<span class="set-time" data-set-time="1"></span>';}
+// The hh:mm a set was done (Henrik, 2026-12-17): stamped when its reps are first entered, cleared when they are emptied; shown only on this screen, never saved.
+function _setHHMM(d){d=d||new Date();return ('0'+d.getHours()).slice(-2)+':'+('0'+d.getMinutes()).slice(-2);}
+function _stampSetTime(inp,now){if(!inp||!inp.getAttribute||inp.getAttribute('data-type')!=='reps')return '';var row=inp.closest&&inp.closest('.set-row');var t=row&&row.querySelector('[data-set-time]');if(!t)return '';if(!(parseInt(inp.value)>0)){t.textContent='';return '';}if(!t.textContent)t.textContent=_setHHMM(now);return t.textContent;}
 function _applyLoadMode(card,name){if(!card)return;var bw=isBWExName(name)&&!/weighted\s*(pull|chin)/i.test(name||'');var m=_loadMode(name,bw);card.dataset.load=m;
   card.querySelectorAll('.sets-row input[data-type="kg"]').forEach(function(i){i.type=m==='kg'?'text':'hidden';});
   card.querySelectorAll('.sets-row .set-bw').forEach(function(x){x.hidden=m!=='bw';});
@@ -4750,7 +4755,7 @@ function hurrySet(v){_hurryPct=_hurryClamp(v);var p=_hurryApply();var l=document
 function _updateLogProgress(){var c=document.getElementById('structured-log');if(!c)return;var cards=Array.prototype.slice.call(c.querySelectorAll('.ex-card')).filter(function(card){return !_hurryIsOff(card);});var n=0;
   cards.forEach(function(card){var r=Array.prototype.slice.call(card.querySelectorAll('input[data-type="reps"]'));var d=r.length>0&&r.every(function(i){return parseInt(i.value)>0;});if(d){n++;card.classList.add('ex-done');}else card.classList.remove('ex-done');});
   var el=document.getElementById('log-progress');if(el)el.textContent=cards.length?(n+' of '+cards.length+' exercises done'):'';return n;}
-function _onLogInput(e){scheduleDraft();_updateLogProgress();}
+function _onLogInput(e){if(e&&e.target)_stampSetTime(e.target);scheduleDraft();_updateLogProgress();}
 // The Polestar question waits until a reps box is finished, not the first digit typed (Henrik, 2026-11-16: "I write 1 and
 // then gets asked, it should wait until i added the full number of reps"): change fires when the box is left or Done tapped.
 function _onLogChange(e){if(e&&e.target)_psCheck(e.target);}
