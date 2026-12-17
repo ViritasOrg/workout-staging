@@ -8184,7 +8184,31 @@ check('…regular, wide, diamond and archer push-ups keep 64%',
     G._stampSetTime(r2.inp, new Date(2026, 11, 17, 9, 5));
     check('set time: typing a weight does not stamp a time', r2.t.textContent === '');
     check('set time: typing in the Log runs the stamp', /function _onLogInput\(e\)\{if\(e&&e\.target\)_stampSetTime\(e\.target\);/.test(String(G._onLogInput)) || String(G._onLogInput).includes('_stampSetTime(e.target)'));
-    check('set time: never saved (the stamp is not read by saveLog or the draft)', !String(G.saveLog).includes('set-time') && !String(G.saveDraft).includes('set-time') && !String(G.saveLog).includes('data-set-time') && !String(G.saveDraft).includes('data-set-time'));
+    // Henrik, 2026-12-17: "App reload must keep times ... until session is saved whole. Use local storage"
+    const mkCard = rows => { const rs = rows.map(([reps, time]) => { const t = { textContent: time }; const ri = { value: reps }; return { t, querySelector: q => q === '[data-set-time]' ? t : (q === 'input[data-type="reps"]' ? ri : null) }; }); return { rs, querySelector: q => q === '.sets-row' ? { children: rs } : null }; };
+    const mkC = cards => ({ querySelectorAll: q => q === '.ex-card' ? cards : [] });
+    const before = [mkCard([['3', '16:02'], ['4', '16:06'], ['', '']]), mkCard([['10', '16:15']])];
+    const snap = G._setTimesOf(mkC(before));
+    check('set time: the stored snapshot keys each time by exercise and set position', JSON.stringify(snap) === JSON.stringify({ '0_0': '16:02', '0_1': '16:06', '1_0': '16:15' }));
+    G.localStorage.setItem('wkt-draft', JSON.stringify({ v: 2, day: '2', tmpl: {} }));
+    G.localStorage.setItem(G.SET_TIMES_KEY, JSON.stringify({ day: '2', t: snap }));
+    const after = [mkCard([['3', ''], ['4', ''], ['', '']]), mkCard([['10', '']])];
+    const n = G._restoreSetTimes(mkC(after), '2');
+    check('set time: after a reload the times come back on the rows that still have reps', n === 3 && after[0].rs[0].t.textContent === '16:02' && after[0].rs[1].t.textContent === '16:06' && after[1].rs[0].t.textContent === '16:15' && after[0].rs[2].t.textContent === '');
+    const other = [mkCard([['3', '']])];
+    check('set time: another day\'s form does not get them', G._restoreSetTimes(mkC(other), '3') === 0 && other[0].rs[0].t.textContent === '');
+    G.localStorage.setItem('wkt-draft', JSON.stringify({ v: 2, day: '2', tmpl: {}, savedLogId: 1 }));
+    check('set time: a saved session\'s times are not shown on the next form', G._restoreSetTimes(mkC([mkCard([['3', '']])]), '2') === 0);
+    check('set time: prefillLog restores them after the draft (never in a History edit)', String(G.prefillLog).includes('restoreDraft(day);_hurryRender();if(!_logEditOpen())_restoreSetTimes(container,day);'));
+    G.localStorage.setItem(G.SET_TIMES_KEY, '{"day":"2","t":{"0_0":"16:02"}}'); G.clearDraft();
+    check('set time: REMOVE / clearing the draft forgets them', G.localStorage.getItem(G.SET_TIMES_KEY) == null);
+    G.localStorage.setItem(G.SET_TIMES_KEY, '{"day":"2","t":{"0_0":"16:02"}}'); const _mds = G._markDraftSaved; G._markDraftSaved = () => {};
+    G._afterLogSaved({ id: 5 }, ''); G._markDraftSaved = _mds;
+    check('set time: saving the whole session forgets them; a History edit save does not', G.localStorage.getItem(G.SET_TIMES_KEY) == null);
+    G.localStorage.setItem(G.SET_TIMES_KEY, '{"day":"2","t":{"0_0":"16:02"}}'); G._afterLogSaved({ id: 5 }, '7');
+    check('…a History edit save keeps the times of the workout in progress', G.localStorage.getItem(G.SET_TIMES_KEY) != null);
+    G.localStorage.removeItem(G.SET_TIMES_KEY); G.localStorage.removeItem('wkt-draft');
+    check('set time: never sent to the backend (not in saveLog or the draft)', !String(G.saveLog).includes('set-time') && !String(G.saveDraft).includes('set-time') && !String(G.saveLog).includes('data-set-time') && !String(G.saveDraft).includes('data-set-time'));
   }
   check('reps boxes are 16px so iOS does not zoom when you tap one', /input\.set-in\{[^}]*font-size:16px/.test(html));
   check('a swap re-applies the load mode', String(G._swapResetWeights).includes('_applyLoadMode(card,name)') && String(G.onCustomExPicked).includes('_applyLoadMode(card,sel.value)'));
