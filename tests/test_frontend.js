@@ -8167,6 +8167,25 @@ check('…regular, wide, diamond and archer push-ups keep 64%',
     /<input type="hidden"[^>]*value="85.2"[^>]* data-type="kg"/.test(rb) && /<span class="set-bw">BW<\/span>/.test(rb));
   check('a no-load row has a hidden, empty kg box and no BW label', /<input type="hidden"[^>]*value=""[^>]*data-type="kg"/.test(rn) && /class="set-bw" hidden/.test(rn));
   check('every row keeps the data-ex/data-set attributes saveLog and drafts read', [rk, rb, rn].every(r => (r.match(/data-ex="/g) || []).length === 2));
+  // Set time column (Henrik, 2026-12-17): hh:mm when the reps go in, on screen only
+  check('set time: every row (kg, BW, no-load) ends with an empty hh:mm cell', [rk, rb, rn].every(r => /<span class="set-time" data-set-time="1"><\/span>$/.test(r)));
+  check('set time: the row grid has a third column for it, also on no-load cards', /\.set-row\{display:grid;grid-template-columns:30px 1fr 1fr 52px;/.test(html) && /\[data-load="none"\] \.set-row\{grid-template-columns:30px 1fr 52px;\}/.test(html));
+  check('set time: 15px in the text colour (readable rule)', /\.set-time\{font-size:15px;color:var\(--text\);/.test(html));
+  {
+    const mkRow = () => { const t = { textContent: '' }; const row = { querySelector: s => s === '[data-set-time]' ? t : null }; const inp = { value: '', getAttribute: k => k === 'data-type' ? 'reps' : null, closest: s => s === '.set-row' ? row : null }; return { t, inp }; };
+    const r1 = mkRow(); r1.inp.value = '4';
+    const got = G._stampSetTime(r1.inp, new Date(2026, 11, 17, 9, 5));
+    check('set time: entering reps stamps hh:mm (zero-padded)', got === '09:05' && r1.t.textContent === '09:05');
+    r1.inp.value = '5'; G._stampSetTime(r1.inp, new Date(2026, 11, 17, 9, 40));
+    check('set time: correcting the reps later keeps the first time', r1.t.textContent === '09:05');
+    r1.inp.value = ''; G._stampSetTime(r1.inp, new Date(2026, 11, 17, 9, 41));
+    check('set time: emptying the reps clears the time', r1.t.textContent === '');
+    const r2 = mkRow(); r2.inp.value = '80'; r2.inp.getAttribute = k => k === 'data-type' ? 'kg' : null;
+    G._stampSetTime(r2.inp, new Date(2026, 11, 17, 9, 5));
+    check('set time: typing a weight does not stamp a time', r2.t.textContent === '');
+    check('set time: typing in the Log runs the stamp', /function _onLogInput\(e\)\{if\(e&&e\.target\)_stampSetTime\(e\.target\);/.test(String(G._onLogInput)) || String(G._onLogInput).includes('_stampSetTime(e.target)'));
+    check('set time: never saved (the stamp is not read by saveLog or the draft)', !String(G.saveLog).includes('set-time') && !String(G.saveDraft).includes('set-time') && !String(G.saveLog).includes('data-set-time') && !String(G.saveDraft).includes('data-set-time'));
+  }
   check('reps boxes are 16px so iOS does not zoom when you tap one', /input\.set-in\{[^}]*font-size:16px/.test(html));
   check('a swap re-applies the load mode', String(G._swapResetWeights).includes('_applyLoadMode(card,name)') && String(G.onCustomExPicked).includes('_applyLoadMode(card,sel.value)'));
 

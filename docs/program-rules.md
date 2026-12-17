@@ -630,6 +630,7 @@ three places: two after the finished log is safely on the backend, and Henrik's 
 - `_pushSavedLog` once the upload of that log succeeded (`_clearSavedDraft(log.id)`);
 - `syncWorkoutLogsFromAgent` when the backend's list already holds the saved log;
 - **REMOVE beside SAVE WORKOUT** (Henrik, 2026-12-16: *"Can we add a remove log button that has an extra \"are you sure\" step"*): `removeLogDraft()` asks first (`REMOVE_LOG_ASK`, says it deletes on all devices), then clears the draft here and on the backend and opens a fresh form for the day. Hidden in a History edit, where CLOSE stands in its place.
+- **Set time column** (Henrik, 2026-12-17: *"add a third column with hh:mm so I can see when I did a set, this doesn't need to be saved in backend"*): every set row ends with `.set-time`; `_stampSetTime` (run from `_onLogInput`) writes hh:mm when a set's reps are first entered, keeps it when the reps are corrected, clears it when they are emptied. It lives only in the rows on screen: never in the draft, the log or the backend, so a rebuilt form starts without times.
 
 Everything else keeps it:
 - **Saving on the phone only marks it** (`savedLogId`). A marked draft never restores again,
