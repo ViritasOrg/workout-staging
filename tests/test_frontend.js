@@ -8208,6 +8208,24 @@ check('…regular, wide, diamond and archer push-ups keep 64%',
     G.localStorage.setItem(G.SET_TIMES_KEY, '{"day":"2","t":{"0_0":"16:02"}}'); G._afterLogSaved({ id: 5 }, '7');
     check('…a History edit save keeps the times of the workout in progress', G.localStorage.getItem(G.SET_TIMES_KEY) != null);
     G.localStorage.removeItem(G.SET_TIMES_KEY); G.localStorage.removeItem('wkt-draft');
+    // Henrik, 2026-12-19: "Make timestamps while filling in Log a setting one can turn off in Settings"
+    {
+      const _doc = G.document, _push = G.pushSettingsToAgent, pushed = [], cls = new Set();
+      G.pushSettingsToAgent = kv => pushed.push(kv);
+      G.document = Object.assign({}, _doc, { body: { classList: { toggle: (c, on) => { if (on) cls.add(c); else cls.delete(c); } } } });
+      G.localStorage.removeItem('wkt-set-times-on');
+      check('set time setting: on by default', G._setTimesOn() === true && /id="s-set-times-on" checked/.test(G._logSettingsHtml()) && /Set times in Log/.test(G._logSettingsHtml()) && G._logSettingsHtml().includes("sSecHdr") === false && /toggleSSec\('log'\)/.test(G._logSettingsHtml()));
+      G.setSetTimesOn(false);
+      check('set time setting: turning it off saves it, syncs it to the account and hides the column', G._setTimesOn() === false && pushed.some(p => p['wkt-set-times-on'] === false) && cls.has('no-set-times') && /id="s-set-times-on"(?! checked)/.test(G._logSettingsHtml()));
+      const r3 = mkRow(); r3.inp.value = '6';
+      G._stampSetTime(r3.inp, new Date(2026, 11, 19, 10, 0));
+      check('set time setting: off, entering reps stamps no time', r3.t.textContent === '');
+      G.setSetTimesOn(true); G._stampSetTime(r3.inp, new Date(2026, 11, 19, 10, 1));
+      check('set time setting: back on, the column shows and the next set is stamped', !cls.has('no-set-times') && r3.t.textContent === '10:01' && pushed.some(p => p['wkt-set-times-on'] === true));
+      G.document = _doc; G.pushSettingsToAgent = _push; G.localStorage.removeItem('wkt-set-times-on');
+    }
+    check('set time setting: off drops the column from the grid (kg and no-load rows) and hides the cell', /body\.no-set-times \.set-row\{grid-template-columns:30px 1fr 1fr;\}/.test(html) && /body\.no-set-times \.ex-card\[data-load="none"\] \.set-row\{grid-template-columns:30px 1fr;\}/.test(html) && /body\.no-set-times \.set-time\{display:none;\}/.test(html));
+    check('set time setting: the Log section sits in Settings, is built at start and follows the account', html.includes('<div id="s-log-card"></div>') && html.includes('buildAppearanceCard();buildLogSettingsCard();_applySetTimesOn();') && /if\(s\['wkt-set-times-on'\]!==undefined\)\{setData\('wkt-set-times-on',s\['wkt-set-times-on'\]!==false\);_applySetTimesOn\(\);buildLogSettingsCard\(\);\}/.test(html));
     check('set time: never sent to the backend (not in saveLog or the draft)', !String(G.saveLog).includes('set-time') && !String(G.saveDraft).includes('set-time') && !String(G.saveLog).includes('data-set-time') && !String(G.saveDraft).includes('data-set-time'));
   }
   check('reps boxes are 16px so iOS does not zoom when you tap one', /input\.set-in\{[^}]*font-size:16px/.test(html));
