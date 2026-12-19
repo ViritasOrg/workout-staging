@@ -10412,7 +10412,7 @@ console.log('\n── Onboarding tour ──────────────
   const _setTop = html.slice(html.indexOf('id="page-settings"'));
   const _firstSec = _setTop.search(/<div class="s-sec-hdr"|<div id="(?:fl-|ps-|s-(?!deploy-card))/);
   check('Settings opens with the App card (version), then the "Watch the intro again" button, before the other sections',
-    /id="page-settings"[^>]*>\s*<div[^>]*>\s*<div class="s-sec-hdr open"[^>]*>App<\/div>\s*<div class="s-sec-body" id="s-sec-app">[\s\S]*?id="s-version"/.test(html) &&
+    /id="page-settings"[^>]*>\s*<div class="s-tabstrip"[^>]*>(?:<button[^>]*>[A-Za-z]+<\/button>)+<\/div>\s*<div class="s-group" data-s-group="general">\s*<div[^>]*>\s*<div class="s-sec-hdr open"[^>]*>App<\/div>\s*<div class="s-sec-body" id="s-sec-app">[\s\S]*?id="s-version"/.test(html) &&
     /^[^]*?<\/div>\s*<\/div>\s*<\/div>\s*<div id="s-deploy-card"><\/div>\s*<button id="tour-replay-btn" onclick="openTour\(\)"[^>]*>[^<]*<span[^>]*>▶<\/span>Watch the intro again<\/button>/.test(_setTop) &&
     _setTop.indexOf('tour-replay-btn') < _firstSec);
   // Henrik, 2026-11-05: "move push to prod to spot 2 in Settings in both apps".
@@ -10423,6 +10423,34 @@ console.log('\n── Onboarding tour ──────────────
   check('Settings: an empty card slot takes no gap, and no card adds its own top margin',
     /#page-settings>div:empty\{display:none;\}/.test(html) &&
     !/overflow:hidden;margin-top:14px[^']*'\s*\+\s*sSecHdr\('(?:tabs|cache|stagecopy)'/.test(html));
+  // Henrik, 2026-12-19: "Sort all settings into each tab under settings, also move the Show Tab setting into these sub menus" (picked a tab strip at the top).
+  {
+    const strip = html.match(/<div class="s-tabstrip"[^>]*>([\s\S]*?)<\/div>/);
+    const chips = strip ? [...strip[1].matchAll(/data-s-tab="([a-z]+)"[^>]*>([A-Za-z]+)</g)].map(m => m[1] + ':' + m[2]) : [];
+    check('settings tabs: a strip of Today, Plan, Log, Macros, More, General, General picked', chips.join(',') === 'today:Today,plan:Plan,log:Log,macros:Macros,more:More,general:General' && /class="s-tabchip on" data-s-tab="general" aria-selected="true"/.test(html));
+    const grp = g => { const m = html.match(new RegExp('<div class="s-group" data-s-group="' + g + '"[^>]*>([\\s\\S]*?)\\n    </div>\\n    <div class="s-group"|<div class="s-group" data-s-group="' + g + '"[^>]*>([\\s\\S]*?)\\n    </div>\\n  </div>')); return m ? (m[1] || m[2]) : ''; };
+    const has = (g, ids) => ids.every(id => grp(g).includes(id));
+    check('settings tabs: Today holds its Show switch', has('today', ['id="s-tabs-today"']));
+    check('settings tabs: Plan holds its Show switches', has('plan', ['id="s-tabs-plan"']));
+    check('settings tabs: Log holds its Show switch, Set times and Polestar', has('log', ['id="s-tabs-log"', 'id="s-log-card"', 'id="ps-card"']));
+    check('settings tabs: Macros holds its Show switches and food import', has('macros', ['id="s-tabs-macros"', 'id="fl-import-card"']));
+    check('settings tabs: More holds its Show switches and the Profile card', has('more', ['id="s-tabs-more"', 'id="s-profile-card"']));
+    check('settings tabs: General holds App, Deploy, intro, Backend, AI key, Appearance, Units, cache, staging data, Data, Vol debug and Account', has('general', ['id="s-sec-app"', 'id="s-deploy-card"', 'tour-replay-btn', 'id="s-sec-backend"', 'id="fl-key-card"', 'id="s-appearance-card"', 'id="s-sec-units"', 'id="s-cache-card"', 'id="s-stagecopy-card"', 'id="s-sec-data"', 'id="s-vol-debug-card"', 'id="s-sec-account"']));
+    check('settings tabs: the one Tabs card is gone', !html.includes('id="s-tabs-card"'));
+    check('settings tabs: every tab\'s Show switch lands in exactly one group', Object.keys(G.PAGE_LABELS).every(id => ['today', 'plan', 'log', 'macros', 'more'].filter(g => G._tabVisGroupHtml(g).includes("toggleTabVis('" + id + "')")).length === 1));
+    check('settings tabs: Plan shows Plan, Gym and Home equipment; Macros shows Macros and Food Edit', /Show Plan[\s\S]*Show Gym[\s\S]*Show Home equipment/.test(G._tabVisGroupHtml('plan')) && /Show Macros[\s\S]*Show Food Edit/.test(G._tabVisGroupHtml('macros')) && !/Show Gym/.test(G._tabVisGroupHtml('today')));
+    const els = {}; const mk = (attr, v) => { const o = { hidden: false, attrs: { [attr]: v }, _c: new Set(), getAttribute: k => o.attrs[k], setAttribute: (k, x) => { o.attrs[k] = x; }, classList: { toggle: (c, on) => { if (on) o._c.add(c); else o._c.delete(c); } } }; return o; };
+    const groups = ['general', 'today', 'plan', 'log', 'macros', 'more'].map(g => mk('data-s-group', g));
+    const tabs = ['today', 'plan', 'log', 'macros', 'more', 'general'].map(g => mk('data-s-tab', g));
+    const _doc = G.document;
+    G.document = Object.assign({}, _doc, { getElementById: id => id === 'page-settings' ? { querySelectorAll: q => q === '[data-s-group]' ? groups : q === '[data-s-tab]' ? tabs : [] } : (_doc.getElementById ? _doc.getElementById(id) : null) });
+    G.setSettingsTab('log');
+    check('settings tabs: picking Log shows only the Log group and marks its chip, in place', groups.filter(g => !g.hidden).map(g => g.attrs['data-s-group']).join() === 'log' && tabs.filter(t => t._c.has('on')).map(t => t.attrs['data-s-tab']).join() === 'log' && tabs[2].attrs['aria-selected'] === 'true' && !String(G.setSettingsTab).includes('scrollTo'));
+    G.setSettingsTab('bogus');
+    check('settings tabs: an unknown tab changes nothing', groups.filter(g => !g.hidden).map(g => g.attrs['data-s-group']).join() === 'log');
+    G.setSettingsTab('general'); G.document = _doc;
+    check('settings tabs: chips are 15px text (readable rule)', /\.s-tabchip\{[^}]*font-size:15px/.test(html));
+  }
   const ov = trk('onboarding-overlay'); ov.classList.add('hidden');
   const dots = trk('ob-dots'), backB = trk('ob-back'), nextB = trk('ob-next');
   sandbox.localStorage._s['wkt-profile'] = JSON.stringify({ onboarded: true, gender: 'female', weight: 60 });
