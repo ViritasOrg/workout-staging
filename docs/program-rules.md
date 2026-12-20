@@ -1129,11 +1129,12 @@ changed. `_logToProgramDay` keeps each exercise's sets with reps as the prescrip
 `applyTagFromReps`), the heaviest weight lifted as `kg`, bodyweight exercises at 0. The program editor's Add day has no
 7-day cap any more; the generator wizard still offers 1–7 days.
 
-## Rearranging days in Edit Program (Henrik, 2026-12-15)
-"Edit program needs to be able to rearrange days in the program", then "Handle to drag". Every day in the editor has a ≡
-handle (none when the program has one day); dragging it moves the day, with an accent line where it will land and the
-editor scrolling near its edges. On drop `_progMoveDay` moves the day and renumbers a "Day N — " prefix to the new place;
-a name without that prefix is left alone. The editor keeps its scroll position. The move is saved with Save Program.
+## Rearranging days in Edit Program (Henrik, 2026-12-15, arrows 2026-12-20)
+"Edit program needs to be able to rearrange days in the program"; 2026-12-20: "Change order of days needs arrows to move a
+day up and down instead of the current implementation" (the ≡ drag handle is gone). Every day in the editor has ▲ and ▼
+(none when the program has one day; no ▲ on the first day, no ▼ on the last); a tap swaps the day with its neighbour
+(`_progShiftDay`). `_progMoveDay` moves the day and renumbers a "Day N — " prefix to the new place; a name without that
+prefix is left alone. The editor keeps its scroll position. The move is saved with Save Program.
 
 ## AI name in Edit Program (Henrik, 2026-12-15)
 "Programs need an AI naming feature, if I edit a program I want to either write a name or have AI make a fun one like the
