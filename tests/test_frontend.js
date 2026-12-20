@@ -11745,3 +11745,46 @@ Promise.resolve(globalThis.__aiCannot).then(() => {
     /#exp-empty\.hidden,#exp-charts\.hidden\{display:none !important;\}/.test(html));
   if (failed > 0) process.exitCode = 1;
 })().catch(e => { check('progress charts: async checks ran', false, String(e && e.stack || e)); process.exitCode = 1; });
+
+// ── Stage History after Copy to Stage (2026-12-20): the log sync redraws History in place, and
+// the app syncs again when it comes back from the background, not only at a cold start.
+(async () => {
+  const keep = { fetch: sandbox.fetch, rh: vm.runInContext('renderHistory', sandbox), rp: vm.runInContext('renderProgress', sandbox), page: vm.runInContext('_currentPage', sandbox), logs: vm.runInContext('logs', sandbox) };
+  sandbox.__rsCalls = { h: 0, p: 0 };
+  vm.runInContext("renderHistory=function(){__rsCalls.h++;};renderProgress=function(){__rsCalls.p++;};_currentPage='history';", sandbox);
+  const remote = [{ id: 9001, date: '2026-12-19', name: 'Day 3 Push', exercises: [] }];
+  sandbox.fetch = async () => ({ ok: true, status: 200, json: async () => remote });
+  let p;
+  try { p = vm.runInContext('syncWorkoutLogsFromAgent()', sandbox); } finally { sandbox.fetch = keep.fetch; }
+  await p;
+  check('log sync: History on screen is redrawn with what the backend sent', sandbox.__rsCalls.h === 1 && vm.runInContext('logs.some(function(l){return l.id===9001;})', sandbox));
+  vm.runInContext("_currentPage='today';", sandbox);
+  sandbox.fetch = async () => ({ ok: true, status: 200, json: async () => remote });
+  try { p = vm.runInContext('syncWorkoutLogsFromAgent()', sandbox); } finally { sandbox.fetch = keep.fetch; }
+  await p;
+  check('log sync: another page is left alone', sandbox.__rsCalls.h === 1 && sandbox.__rsCalls.p === 0);
+
+  // Resume: the sync functions are swapped for counters so nothing is fetched.
+  const names = ['syncWeightsFromAgent', 'syncWorkoutLogsFromAgent', 'syncProgramsFromAgent', 'syncSettingsFromAgent', 'syncBodyCompFromAgent', 'syncFeaturesFromAgent', 'syncWorkoutDraftFromAgent'];
+  const saved = {}; sandbox.__rsSync = {};
+  names.forEach(n => { saved[n] = vm.runInContext(n, sandbox); vm.runInContext(n + '=function(){__rsSync.' + n + '=(__rsSync.' + n + '||0)+1;};', sandbox); });
+  const doc = sandbox.document, prevVis = doc.visibilityState;
+  vm.runInContext('_lastResumeSync=0;', sandbox);
+  doc.visibilityState = 'hidden';
+  const hiddenRan = vm.runInContext('_onAppResume()', sandbox);
+  doc.visibilityState = 'visible';
+  doc.body.classList.add('login-locked');
+  const lockedRan = vm.runInContext('_onAppResume()', sandbox);
+  doc.body.classList.remove('login-locked');
+  const ran = vm.runInContext('_onAppResume()', sandbox);
+  const again = vm.runInContext('_onAppResume()', sandbox);
+  check('resume: coming back to the app fetches every synced type again', ran === true && names.every(n => sandbox.__rsSync[n] === 1), JSON.stringify(sandbox.__rsSync));
+  check('resume: not while hidden, not while signed out, not twice within 30 s', hiddenRan === false && lockedRan === false && again === false);
+  vm.runInContext('_lastResumeSync=Date.now()-31000;', sandbox);
+  check('resume: after 30 s it syncs again', vm.runInContext('_onAppResume()', sandbox) === true && sandbox.__rsSync.syncWorkoutLogsFromAgent === 2);
+  doc.visibilityState = prevVis;
+  names.forEach(n => { sandbox['__rsF'] = saved[n]; vm.runInContext(n + '=__rsF;', sandbox); });
+  sandbox.__rsRh = keep.rh; sandbox.__rsRp = keep.rp; sandbox.__rsL = keep.logs; sandbox.__rsPg = keep.page;
+  vm.runInContext('renderHistory=__rsRh;renderProgress=__rsRp;logs=__rsL;_currentPage=__rsPg;', sandbox);
+  if (failed > 0) process.exitCode = 1;
+})().catch(e => { check('resume sync: async checks ran', false, String(e && e.stack || e)); process.exitCode = 1; });
