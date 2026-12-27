@@ -1052,6 +1052,25 @@ His staging Home program had Sissy Squat and Nordic Curl on the legs days and Ar
 - **Muscles and volume:** triceps on the ? card and the muscle pictures; counts as arm volume.
 - **Programs:** no generated program picks it. It is there to choose by hand.
 
+### Brachialis Cable Curl (Henrik, 2026-12-27)
+> "Bracialis cable curls missing in workout library"
+
+- **In the catalogue:** Brachialis Cable Curl is in the exercise picker right after Bayesian Curl (Arms group) and needs a cable machine (`EX_EQUIP`).
+- **Cable exercise:** "cable" in the name makes `isCableEx` true, so the card's ⋯ menu offers ½ gear and 2× cable, the user's own per-exercise settings, off until picked.
+- **Sketch:** `SK['Brachialis Cable Curl']`, the cable curl figure with a short rope; the cue says rope on a low cable, palms facing each other (hammer grip), elbows pinned.
+- **Muscles and volume:** biceps on the muscle pictures; counts as arm volume.
+- **Programs:** no generated program picks it. It is there to choose by hand.
+
+### Incline Machine Press (Henrik, 2026-12-27)
+> "what else is missing???" (it was in his logs as "Incline Machine Press" and "Incline press machine")
+
+- **In the catalogue:** right after Chest Machine Press (Chest group); needs the chest press machine (`chestpress`).
+- **Sketch:** `SK['Incline Machine Press']`, the seated machine press figure with an incline cue.
+- **Muscles and volume:** incline-press split (chest 0.55, shoulders 0.3, arms 0.15); chest, front delts and triceps on the pictures.
+- **Equipment and swaps:** a machine at home (`EX_EQUIP`), the chest press at the gym (`GYM_EX_EQUIP`); home swaps Incline DB Press / Band Incline Press / Decline Push-ups, gym swaps Incline Bench Press / Incline DB Press / Decline Push-ups.
+- **Shoulder injury:** the shoulders condition now catches it and swaps it to Incline DB Press (Henrik, 2026-08-22: even the incline machine loads the shoulder too much).
+- **Programs:** no generated program picks it. Stored logs are not renamed.
+
 ### Bayesian Curl (Henrik, 2026-11-22)
 > "Add Baisian curls in a 1/2 gear cable machine"
 
