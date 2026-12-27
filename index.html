@@ -657,6 +657,7 @@
     <div class="modal-header"><div class="modal-title">CHOOSE EXERCISE</div><button class="modal-close" onclick="closeModal('exPickModal')">×</button></div>
     <div class="modal-body" style="padding:12px 12px 16px">
       <input id="exPickQ" type="search" placeholder="Search, e.g. Lat or Legs" autocomplete="off" autocapitalize="off" spellcheck="false" oninput="_exPickRender()" style="width:100%;box-sizing:border-box;background:var(--surface2);border:1px solid var(--accent);border-radius:8px;padding:10px 12px;color:var(--text);font-size:16px;font-family:var(--font-ui);outline:none;">
+      <div id="exPickPerm"></div>
       <div id="exPickList" style="max-height:60vh;overflow-y:auto;margin-top:10px"></div>
     </div>
   </div>
@@ -3787,15 +3788,27 @@ function _focusFirstIncompleteEx(){var list=_incompleteExCards();if(!list.length
 // because the user answered OK to a prompt naming the exact exercise being replaced, and the
 // write goes through savePrograms() so localStorage and the backend move together.
 // Only template cards can offer it: a card the user added mid-session is not in the program.
-function _offerProgramSubstitution(card,newName){
-  if(!card||!newName||card.dataset.custom==='true')return false;
-  var exIdx=parseInt(card.dataset.exIdx);if(isNaN(exIdx))return false;
+// The active program's exercise a Log card stands for, or null (a card added mid-session has none).
+function _programSubstitutionTarget(card){
+  if(!card||!card.dataset||card.dataset.custom==='true')return null;
+  var exIdx=parseInt(card.dataset.exIdx);if(isNaN(exIdx))return null;
   var c=document.getElementById('structured-log');
   var dayEl=document.getElementById('log-day');
   var day=parseInt(c&&c.dataset.logDay)||parseInt(dayEl&&dayEl.value)||0;
   var pd=getActiveProgramDay(day);
-  if(!pd||!pd.exercises||!pd.exercises[exIdx])return false;
-  var stored=pd.exercises[exIdx];
+  if(!pd||!pd.exercises||!pd.exercises[exIdx])return null;
+  return {pd:pd,day:day,stored:pd.exercises[exIdx]};
+}
+// "Make permanent" switch in the swap menu (Henrik, 2026-12-27: "In the swap exercise menu from the Log page add a
+// button to make the swap permanent in the active program"; he picked a switch under the search). The user's own
+// switch is the answer the 2026-07-15 rule asks for, so the write needs no second question.
+function _saveSwapToProgram(card,newName){var t=_programSubstitutionTarget(card);if(!t||!newName||t.stored.name===newName)return false;t.stored.name=newName;savePrograms();return true;}
+function _exPickPermHtml(perm){if(!perm)return '';
+  return '<label style="display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:10px;padding:10px 12px;background:var(--surface2);border:1px solid var(--border);border-radius:8px;cursor:pointer"><span style="display:flex;flex-direction:column;gap:2px;min-width:0"><span style="font-size:16px;font-weight:700;color:var(--text)">Make permanent in program</span><span style="font-size:15px;color:var(--text);overflow-wrap:anywhere">'+_escP(perm.label)+'</span></span><input type="checkbox" id="exPickPermOn"'+(perm.on?' checked':'')+' onchange="_exPickSetPerm(this.checked)" style="width:22px;height:22px;flex-shrink:0;accent-color:var(--accent)"></label>';}
+function _exPickSetPerm(on){if(_exPick&&_exPick.perm)_exPick.perm.on=!!on;}
+function _offerProgramSubstitution(card,newName){
+  var t=_programSubstitutionTarget(card);if(!t||!newName)return false;
+  var pd=t.pd,day=t.day,stored=t.stored;
   if(stored.name===newName)return false;
   if(!confirm('Save this swap to your program?\n\n'+(pd.name||('Day '+day))+'\n'+stored.name+'  →  '+newName+'\n\nOK — change the active program from now on.\nCancel — just for today.'))return false;
   stored.name=newName;
@@ -3839,13 +3852,14 @@ function _exPickListHtml(groups,cur){if(!groups.length)return '<div style="paddi
   return groups.map(function(g){return (g.label?'<div style="font-size:13px;font-weight:700;letter-spacing:1px;text-transform:uppercase;color:var(--text);margin:12px 4px 4px">'+_escP(g.label)+'</div>':'')+
     g.names.map(function(n){return '<button type="button" data-ex-pick="'+_escP(n)+'" onclick="_exPickChoose(this.dataset.exPick)" style="display:block;width:100%;text-align:left;background:'+(n===cur?'var(--surface2)':'transparent')+';border:0;border-bottom:1px solid var(--border);color:var(--text);font-size:16px;padding:11px 6px;font-family:var(--font-ui);cursor:pointer">'+_escP(n)+'</button>';}).join('');}).join('');}
 function _exPickRender(){if(!_exPick)return;var q=document.getElementById('exPickQ');var list=document.getElementById('exPickList');if(list)list.innerHTML=_exPickListHtml(_exPickFilter(_exPick.groups,q?q.value:''),_exPick.cur);}
-function _openExPicker(groups,cur,onPick){_exPick={groups:groups,cur:cur||'',onPick:onPick};var q=document.getElementById('exPickQ');if(q)q.value='';_exPickRender();openModal('exPickModal');if(q&&q.focus)setTimeout(function(){q.focus();},50);}
-function _exPickChoose(name){var p=_exPick;_exPick=null;closeModal('exPickModal');if(p&&p.onPick&&name)p.onPick(name);}
+function _openExPicker(groups,cur,onPick,perm){_exPick={groups:groups,cur:cur||'',onPick:onPick,perm:perm?{label:perm.label,on:false}:null};var pe=document.getElementById('exPickPerm');if(pe)pe.innerHTML=_exPickPermHtml(_exPick.perm);var q=document.getElementById('exPickQ');if(q)q.value='';_exPickRender();openModal('exPickModal');if(q&&q.focus)setTimeout(function(){q.focus();},50);}
+function _exPickChoose(name){var p=_exPick;_exPick=null;closeModal('exPickModal');if(p&&p.onPick&&name)p.onPick(name,!!(p.perm&&p.perm.on));}
 // A select whose options are picked through the search: the select stays (everything reads its value) and a
 // transparent button over it opens the picker.
 function _exPickWrap(selectHtml){return '<span class="ex-pick-wrap" style="position:relative;display:inline-block;max-width:100%">'+selectHtml+'<button type="button" aria-label="Choose exercise" onclick="_pickExFor(this)" style="position:absolute;inset:0;width:100%;opacity:0;border:0;background:transparent;cursor:pointer"></button></span>';}
 function _pickExFor(btn){var sel=btn.previousElementSibling;if(!sel)return;_openExPicker(_exPickGroupsOf(sel),sel.value,function(name){if(!Array.prototype.some.call(sel.options,function(o){return o.value===name;})){var o=document.createElement('option');o.value=name;o.textContent=name;sel.appendChild(o);}sel.value=name;sel.dispatchEvent(new Event('change',{bubbles:true}));});}
-function swapExercise(btn){var card=btn.closest('.ex-card');var nameEl=card.querySelector('[data-ex-name]');if(!nameEl)return;var tmp=document.createElement('select');tmp.innerHTML=EX_OPTS_HTML;_openExPicker(_exPickGroupsOf(tmp),'',function(_new){if(_cardHasCompletedSets(card)){var _left=_trimEmptySets(card);_addSwapCardAfter(card,_new,_left>0?_left:3);scheduleDraft();return;}nameEl.textContent=_new;card.dataset.swappedName=_new;_swapResetWeights(card,_new);_refreshCardGearBtns(card,_new);_prefillKgFromHistory(card,_new);_offerProgramSubstitution(card,_new);});}function addSetToCard(card){var setsRow=card.querySelector('.sets-row');if(!setsRow)return;var n=setsRow.children.length;var exIdx=card.dataset.exIdx;var isCustom=card.dataset.custom==='true';var lastKgInputs=setsRow.querySelectorAll('input[data-type="kg"]');var lastKg=lastKgInputs.length?lastKgInputs[lastKgInputs.length-1].value:'';var exAttr=(!isCustom&&exIdx!==undefined)?(' data-ex="'+exIdx+'" data-set="'+n+'"'):'';var div=document.createElement('div');div.className='set-row';div.innerHTML=_setRowInner(n,exAttr,lastKg,card.dataset.load||'kg');setsRow.appendChild(div);_syncCardRx(card);_updateLogProgress();}function addSet(btn){addSetToCard(btn.closest('.ex-card'));}function removeSet(btn){var card=btn.closest('.ex-card');var setsRow=card.querySelector('.sets-row');if(setsRow&&setsRow.children.length>1)setsRow.removeChild(setsRow.lastElementChild);_syncCardRx(card);_updateLogProgress();}
+function _swapPermInfo(card){var t=_programSubstitutionTarget(card);return t?{label:(t.pd.name||('Day '+t.day))+': '+t.stored.name+' \u2192 your pick'}:null;}
+function swapExercise(btn){var card=btn.closest('.ex-card');var nameEl=card.querySelector('[data-ex-name]');if(!nameEl)return;var tmp=document.createElement('select');tmp.innerHTML=EX_OPTS_HTML;_openExPicker(_exPickGroupsOf(tmp),'',function(_new,_perm){if(_perm)_saveSwapToProgram(card,_new);if(_cardHasCompletedSets(card)){var _left=_trimEmptySets(card);_addSwapCardAfter(card,_new,_left>0?_left:3);scheduleDraft();return;}nameEl.textContent=_new;card.dataset.swappedName=_new;_swapResetWeights(card,_new);_refreshCardGearBtns(card,_new);_prefillKgFromHistory(card,_new);if(!_perm)_offerProgramSubstitution(card,_new);},_swapPermInfo(card));}function addSetToCard(card){var setsRow=card.querySelector('.sets-row');if(!setsRow)return;var n=setsRow.children.length;var exIdx=card.dataset.exIdx;var isCustom=card.dataset.custom==='true';var lastKgInputs=setsRow.querySelectorAll('input[data-type="kg"]');var lastKg=lastKgInputs.length?lastKgInputs[lastKgInputs.length-1].value:'';var exAttr=(!isCustom&&exIdx!==undefined)?(' data-ex="'+exIdx+'" data-set="'+n+'"'):'';var div=document.createElement('div');div.className='set-row';div.innerHTML=_setRowInner(n,exAttr,lastKg,card.dataset.load||'kg');setsRow.appendChild(div);_syncCardRx(card);_updateLogProgress();}function addSet(btn){addSetToCard(btn.closest('.ex-card'));}function removeSet(btn){var card=btn.closest('.ex-card');var setsRow=card.querySelector('.sets-row');if(setsRow&&setsRow.children.length>1)setsRow.removeChild(setsRow.lastElementChild);_syncCardRx(card);_updateLogProgress();}
 // The card's target line ("5×10-12") follows the sets on the card: − set / + set change its count (Henrik, 2026-12-03).
 function _rxSetCount(rx,n){return String(rx==null?'':rx).replace(/^(\d+)(\s*[×x])/,function(_,c,sep){return n+sep;});}
 function _syncCardRx(card){if(!card||!card.querySelector)return;var el=card.querySelector('[data-rx]');var sr=card.querySelector('.sets-row');if(!el||!sr)return;el.textContent=_rxSetCount(el.textContent,sr.children.length);}function addCustomExercise(){var container=document.getElementById('structured-log');var card=document.createElement('div');card.className='ex-card';card.dataset.custom='true';card.dataset.load='kg';var s3='';for(var i=0;i<3;i++)s3+='<div class="set-row">'+_setRowInner(i,'','','kg')+'</div>';card.innerHTML='<div class="exc-head">'+_exPickWrap('<select data-custom-name="1" onchange="onCustomExPicked(this)"><option value="">— pick exercise —</option>'+EX_OPTS_HTML+'</select>')+_EX_HELP_BTN+_EX_MORE_BTN+'</div>'+'<div class="exc-rx"><span class="exc-gear" hidden></span></div>'+_lastTimeHtml('','kg')+'<div class="sets-row">'+s3+'</div><div class="card-btn-row"><span class="gear-slot" hidden></span><button class="set-btn" onclick="removeSet(this)">− set</button><button class="set-btn" onclick="addSet(this)">+ set</button></div>';var addBtn=container.querySelector('.add-ex-btn');if(addBtn){container.insertBefore(card,addBtn);}else{container.appendChild(card);}_updateLogProgress();}
