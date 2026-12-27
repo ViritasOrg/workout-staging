@@ -692,6 +692,13 @@ asks for that specific change in that conversation turn.
   prompt, per exercise, never a migration and never automatic. Cancel changes nothing beyond
   today's session. Only template cards offer it — a card added mid-session is not in the
   program — and only the name changes; sets, scheme and kg are left as authored.
+- **"Make permanent in program" switch (Henrik, 2026-12-27: "In the swap exercise menu from the Log page add a
+  button to make the swap permanent in the active program"; he picked a switch under the search):** the swap menu
+  (CHOOSE EXERCISE, opened from a Log card) shows a switch under the search naming the day and the exercise it
+  replaces (`_exPickPermHtml`, `_swapPermInfo`). It starts off every time the menu opens. On, the pick replaces that
+  entry in the active program (`_saveSwapToProgram` → `savePrograms()`), with or without reps logged and with no
+  pop-up, since the switch is the user's own answer. Off, the old zero-reps pop-up still asks. Cards added
+  mid-session, and pickers opened anywhere else, get no switch.
 
 ### Reps entry — numeric keypad only, no free-text sets string (rule 2026-07-31)
 - **Every reps input uses `type="text" inputmode="numeric" pattern="[0-9]*"`** — Log Workout,

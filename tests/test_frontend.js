@@ -6308,6 +6308,59 @@ console.log('\n── Swap → save the substitution to the program ────
       off.includes('savePrograms()') && !off.includes('setData('));
   }
 
+  // "Make permanent in program" switch in the swap menu (Henrik, 2026-12-27: "In the swap exercise menu from the
+  // Log page add a button to make the swap permanent in the active program"; he picked a switch under the search).
+  {
+    check('the switch is not drawn when the swap has no program exercise behind it', G._exPickPermHtml(null) === '');
+    const h = G._exPickPermHtml({ label: 'Day 1 — Push: Overhead Press → your pick', on: false });
+    check('the switch says what it does and names the day and the exercise it replaces',
+      /Make permanent in program/.test(h) && /Day 1 — Push: Overhead Press/.test(h) && /type="checkbox"/.test(h) && !/exPickPermOn" checked/.test(h));
+    check('…and its text is readable (no grey, nothing under 15px)', !/font-size:1[0-4]px/.test(h) && !/var\(--muted\)|var\(--text2\)/.test(h));
+    check('the label is escaped', !G._exPickPermHtml({ label: '<b>x</b>' }).includes('<b>'));
+
+    G._programs = mkProgram(); G._activeProgramIndex = 0; useDay(1); prompts = [];
+    const info = G._swapPermInfo(mkCard(1));
+    check('a Log card from the program gets the switch, naming its day and exercise', !!info && info.label === 'Day 1 — Push: Overhead Press \u2192 your pick', info && info.label);
+    check('a card added mid-session gets no switch', G._swapPermInfo(mkCard(0, true)) === null);
+
+    const _om = G.openModal, _cm = G.closeModal; G.openModal = () => {}; G.closeModal = () => {};
+    let got = null; _idStore['exPickPerm'] = { innerHTML: '' };
+    G._openExPicker([{ label: '', names: ['Landmine Press'] }], '', (n, perm) => { got = [n, perm]; }, info);
+    check('the switch is drawn in the menu and starts off every time', /Make permanent in program/.test(_idStore['exPickPerm'].innerHTML) && G._exPick.perm.on === false);
+    G._exPickSetPerm(true); G._exPickChoose('Landmine Press');
+    check('with the switch on, the pick is handed over as permanent', JSON.stringify(got) === JSON.stringify(['Landmine Press', true]));
+    G._openExPicker([{ label: '', names: ['Landmine Press'] }], '', (n, perm) => { got = [n, perm]; });
+    check('a menu opened without a program exercise has no switch', _idStore['exPickPerm'].innerHTML === '');
+    G._exPickChoose('Landmine Press');
+    check('…and its pick is never permanent', JSON.stringify(got) === JSON.stringify(['Landmine Press', false]));
+
+    // End to end through swapExercise: switch on → the program changes with no pop-up; switch off → the old pop-up.
+    const fns = ['_cardHasCompletedSets', '_swapResetWeights', '_refreshCardGearBtns', '_prefillKgFromHistory', '_trimEmptySets', '_addSwapCardAfter', 'scheduleDraft'];
+    const keep = {}; fns.forEach(f => { keep[f] = G[f]; });
+    let completed = false, added = 0;
+    G._cardHasCompletedSets = () => completed; G._swapResetWeights = () => {}; G._refreshCardGearBtns = () => {}; G._prefillKgFromHistory = () => {};
+    G._trimEmptySets = () => 2; G._addSwapCardAfter = () => { added++; }; G.scheduleDraft = () => {};
+    const mkLogCard = (i) => { const nameEl = { textContent: 'Overhead Press' }; const card = { dataset: { exIdx: String(i) }, querySelector: s => s === '[data-ex-name]' ? nameEl : null }; return { card, nameEl, btn: { closest: () => card } }; };
+
+    G._programs = mkProgram(); useDay(1); prompts = [];
+    let lc = mkLogCard(1); G.swapExercise(lc.btn); G._exPickSetPerm(true); G._exPickChoose('Landmine Press');
+    check('switch on: the active program day gets the new exercise', G._programs[0].days[0].exercises[1].name === 'Landmine Press');
+    check('…with no "Save this swap" pop-up', prompts.length === 0, prompts.join(' | '));
+    check('…and today\'s card is swapped too', lc.nameEl.textContent === 'Landmine Press');
+    const st = JSON.parse(G.localStorage.getItem('workout_programs') || '{}');
+    check('…and the change is saved, not just held in memory', st.programs[0].days[0].exercises[1].name === 'Landmine Press');
+
+    G._programs = mkProgram(); useDay(1); prompts = []; completed = true; added = 0;
+    lc = mkLogCard(1); G.swapExercise(lc.btn); G._exPickSetPerm(true); G._exPickChoose('Arnold Press');
+    check('switch on with sets already logged: the program still changes, and the new exercise gets its own card', G._programs[0].days[0].exercises[1].name === 'Arnold Press' && added === 1 && prompts.length === 0);
+
+    G._programs = mkProgram(); useDay(1); prompts = []; completed = false;
+    lc = mkLogCard(1); G.swapExercise(lc.btn); G._exPickChoose('Landmine Press');
+    check('switch off: the old "Save this swap to your program?" pop-up still asks', prompts.length === 1 && /Save this swap/.test(prompts[0]));
+
+    fns.forEach(f => { G[f] = keep[f]; }); G.openModal = _om; G.closeModal = _cm; delete _idStore['exPickPerm'];
+  }
+
   G._programs = _savedProgs; G._activeProgramIndex = _savedIdx; G.confirm = _savedConfirm;
   if (_savedStore === null) G.localStorage.removeItem('workout_programs');
   else G.localStorage.setItem('workout_programs', _savedStore);
