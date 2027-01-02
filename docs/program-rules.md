@@ -1059,6 +1059,16 @@ His staging Home program had Sissy Squat and Nordic Curl on the legs days and Ar
 - **Muscles and volume:** triceps on the ? card and the muscle pictures; counts as arm volume.
 - **Programs:** no generated program picks it. It is there to choose by hand.
 
+### Warm-up (Henrik, 2027-01-02)
+> "Add a generic warm-up "exercise" default as first exercise in all programs (existing and newly created) add a button to remove warm-ups under Plan>Edit. Start time count for exercise time in gym based on start if warm up. Warm up has a single button "Start" with confirmation dialog "do you want to start todays program?" Then it just relabels itself to "Stop" with a confirmation dialog."
+
+- **Every program has it:** a program has warm-ups unless its own `warmups` is `false` (`_warmupOn`), so existing and new programs get it with no migration and no stored program edited.
+- **Log:** a Warm-up card sits first, above the exercises (`#warmup-card`, not an `.ex-card`, so it is never an exercise in the saved log, the progress count or "I'm in a hurry"). Not shown in a History edit.
+- **Start:** asks "Do you want to start today's program?"; on OK the session clock (`_logStartedAt`, which becomes the log's `started_at`) starts now, unless a logged set already started it. The button then reads **Stop**.
+- **Stop:** asks "Do you want to stop the warm-up?"; on OK the warm-up is done (the button reads "Warm-up done" and is switched off). It ends the warm-up only (Henrik's answer): the clock runs until the workout is saved.
+- **Workout in progress:** a started or done warm-up is saved in the draft (`warmup`) even before any rep (`_draftResumable`), so it survives a reload and reaches the other devices; saving the workout or REMOVE resets it.
+- **Plan:** the Plan view lists Warm-up first on every day; Plan › Edit shows it first in every day and has **Remove warm-ups** (then **Add warm-ups back**) for the whole program, kept on Save Program.
+
 ### Brachialis Cable Curl (Henrik, 2026-12-27)
 > "Bracialis cable curls missing in workout library"
 
